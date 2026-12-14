@@ -1,0 +1,18 @@
+Method,MAE,SAM,PSNR,SSIM,NDVI_Err,Params_M,Peak_VRAM_GB,Infer_ms,Scope
+"McGAN (Enomoto et al., 2017)",0.048,15.676,25.14,0.744,-,-,-,-,Published (Full)
+"SAR-Opt-cGAN (Grohnfeldt et al., 2018)",0.043,15.494,25.59,0.764,-,-,-,-,Published (Full)
+"SAR2OPT (Bermudez et al., 2018)",0.042,14.788,25.87,0.793,-,-,-,-,Published (Full)
+"SpA GAN (Pan, 2020)",0.045,18.085,24.78,0.754,-,-,-,-,Published (Full)
+"Simulation-Fusion GAN (Gao et al., 2020)",0.045,16.633,24.73,0.701,-,-,-,-,Published (Full)
+"DSen2-CR (Meraner et al., 2020)",0.031,9.472,27.76,0.874,-,-,-,-,Published (Full)
+"GLF-CR (Xu et al., 2022)",0.028,8.981,28.64,0.885,-,-,-,-,Published (Full)
+"UnCRtainTS L2 (Ebel et al., 2023)",0.027,8.32,28.9,0.88,-,-,-,-,Published (Full)
+"ACA-Net (Huang et al., 2024)",0.025,7.77,29.78,0.896,-,-,-,-,Published (Full)
+"DiffCR (Zou et al., 2024)",0.019,5.821,31.77,0.902,-,-,-,-,Published (Full)
+"EMRDM (Liu et al., 2025)",0.018,5.267,32.14,0.924,-,-,-,-,Published (Full)
+"ECRformer-Light (Zhang et al., 2026)",0.018,5.026,32.75,0.92,-,-,-,-,Published (Full)
+"ECRformer (Zhang et al., 2026)",0.016,4.693,33.37,0.932,-,-,-,-,Published (Full)
+Baseline (Same Split): DSen2-CR,0.02551723058734621,7.163489705040341,29.08335422334217,0.8671175752367292,0.11975040854442687,1.352941,6.210995674133301,31.04853630065918,"P5000 (ROIs1158_spring, 500 test patches)"
+Baseline (Same Split): SAR-Opt-cGAN,0.0280733808176592,8.115490898489952,27.850813150405884,0.8297817017883062,0.10927101061679423,4.532845,8.37553596496582,59.50450897216797,"P5000 (ROIs1158_spring, 500 test patches)"
+Ours: Proposed Hybrid Swin-cGAN + Uncertainty,0.024337234389450815,7.344444532243032,28.780264082409087,0.8473417342655243,0.09727015736557189,4.885454,5.422469139099121,72.37958908081055,"P5000 (ROIs1158_spring, 500 test patches)"
+Ours v2: Improved Hybrid Swin-SE + Uncertainty (No-GAN),0.02219843388431602,6.97371042342413,30.083974898807586,0.8733594928468976,0.11180944539724834,4.898124,13.463913917541504,2004.2486190795898,"P5000 (ROIs1158_spring, 500 test patches)"

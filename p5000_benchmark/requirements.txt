@@ -1,0 +1,9 @@
+# Installed in isolated venv (~/pgcpai.group10/venv) to avoid system conflicts.
+# torch is installed first by remote_setup_and_train.sh matching the server's CUDA driver.
+numpy>=1.24.0,<2.0.0
+rasterio>=1.3.9,<1.5.0
+matplotlib>=3.7.0,<3.10.0
+pandas>=2.0.0
+Pillow>=10.0.0
+pystac-client>=0.7.0
+planetary-computer>=1.0.0

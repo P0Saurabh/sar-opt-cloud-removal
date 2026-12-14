@@ -1,0 +1,48 @@
+# === Datasets & Raw Archives (never commit) ===
+ROIs1158_spring_*/
+data/
+*.tar
+*.tar.gz
+*.zip
+*.tif
+*.tiff
+*.h5
+*.hdf5
+
+# === Model Weights & Checkpoints ===
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.bin
+
+# === Python & Virtual Environments ===
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ipynb_checkpoints/
+
+# === Logs, Temp & Local Tools ===
+*.log
+.wget-hsts
+wget.exe
+New Text Document.txt
+.DS_Store
+Thumbs.db
+.env
+.env.*
+
+# === Third-Party Research PDFs (keep references.bib + .md docs) ===
+research/*.pdf
+
+# === Keep verified Phase 1 / v2 reports, CSVs, JSONs & plots ===
+# Ignore raw bulky intermediate output folders except curated results
+p5000_benchmark/outputs/
+p5000_benchmark/outputs_1gb/
+p5000_benchmark/outputs_live/
+!p5000_benchmark/outputs_phase1_20s/
+p5000_benchmark/outputs_phase1_20s/*.pt

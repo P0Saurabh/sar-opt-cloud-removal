@@ -66,8 +66,8 @@ Implemented in [p5000_benchmark/metrics.py](../p5000_benchmark/metrics.py) on `[
 | `outputs/v5_cpu_pilot/` | Same balanced `41`-scene `48`/`12`/`12` split (`split_manifest.json`) | `64×64` / `2` ep / `bs=4` | Local CPU | **Completed (CPU Pilot)** — [outputs/v5_cpu_pilot/split_manifest.json](../p5000_benchmark/outputs/v5_cpu_pilot/split_manifest.json), [outputs/v5_cpu_pilot/completed_models.json](../p5000_benchmark/outputs/v5_cpu_pilot/completed_models.json) |
 | `outputs/v5_detail_pilot/` | Same balanced `41`-scene `48`/`12`/`12` split (`augment=True`, `edge_weight=0.15`) | `64×64` / `2` ep / `bs=4` | Local CPU | **Completed (CPU Pilot + Live Smoke)** — [outputs/v5_detail_pilot/split_manifest.json](../p5000_benchmark/outputs/v5_detail_pilot/split_manifest.json), [outputs/v5_detail_pilot/completed_models.json](../p5000_benchmark/outputs/v5_detail_pilot/completed_models.json) |
 | `outputs_top2/` | Configured for `25` sorted scenes, `max_patches=25000` | `256×256` / `10` ep / `bs=16` | Colab T4 / Local | **Pending / Not present in repo** (`run_top2_*.ipynb`, `EXPERIMENT_LOG_COLAB_TOP2.md`) |
-| **`v5_edge_full41/`** *(Hugging Face archive)* | `29` / `6` / `6` scenes, `6,000` / `1,500` / `1,500` patches (`250`/test scene) | `256 × 256`, `20` epochs, `bs=4`, flips, edge `0.15` | Quadro P5000 (`14 GB` cap) | **Completed (`cloud_gated_v5`)** — Archived at `saurabh04/pgcp-ai-cloud-removal-results` (`v5_edge_full41/`, commit `600a7d6323bbada03048696d1fae330845d8fc5e`). |
-| **`v2_edge_full41/`** *(overnight queue)* | Same balanced `29` / `6` / `6` split, `6,000` / `1,500` / `1,500` patches | `256 × 256`, `20` epochs, `bs=4`, flips, edge `0.15` | Quadro P5000 (`14 GB` cap) | **Queued / Running overnight on `shavak`** (`v2_overnight.log`, auto-uploads to HF `v2_edge_full41/`). |
+| **`v5_edge_full41/`** *(Hugging Face archive)* | `29` / `6` / `6` scenes, `6,000` / `1,500` / `1,500` patches (`250`/test scene) | `256 × 256`, `20` epochs, `bs=4`, flips, edge `0.15` | Quadro P5000 (`14 GB` cap) | **Completed (`cloud_gated_v5`)** — Archived at `saurabh04/pgcp-ai-cloud-removal-results` (`v5_edge_full41/`, commit `66b10e0819b2f4ce8a146d944f8d15eb841f6efd`). |
+| **`v2_edge_full41/`** *(Hugging Face archive)* | **Byte-for-byte identical** `split_manifest.json` (`29` / `6` / `6` scenes, `6,000` / `1,500` / `1,500` patches) | `256 × 256`, `20` epochs, `bs=4`, flips, edge `0.15` | Quadro P5000 (`14 GB` cap) | **Completed (`proposed_swin_cgan_v2`)** — Archived at `saurabh04/pgcp-ai-cloud-removal-results` (`v2_edge_full41/`, commit `66b10e0819b2f4ce8a146d944f8d15eb841f6efd`). |
 
 ---
 
@@ -122,28 +122,30 @@ Single completed model on the `41`-scene unbalanced split (`6,000` train / `1,50
 
 ---
 
-### 4.5 Balanced 41-Scene GPU Run (`v5_edge_full41`, Hugging Face Archive)
+### 4.5 Matched Balanced 41-Scene GPU Runs (`v5_edge_full41` vs `v2_edge_full41`, Hugging Face Archive)
 
-First completed GPU run using **`_balanced_subset`** (`29` train / `6` val / `6` test scenes; `6,000` / `1,500` / `1,500` patches; `250` patches per test scene), **`256×256`** crops, **`--augment`**, **`--edge-weight 0.15`**, **`20` epochs**, **`batch_size=4`**, **`lr=3e-4`**, **`14 GB` VRAM cap** on Quadro P5000. Archived at `https://huggingface.co/saurabh04/pgcp-ai-cloud-removal-results/tree/main/v5_edge_full41` (commit `600a7d6323bbada03048696d1fae330845d8fc5e`):
+Both completed runs use **byte-for-byte identical `split_manifest.json`** (`_balanced_subset`: `29` train / `6` val / `6` test scenes; `6,000` / `1,500` / `1,500` patches; `250` patches per test scene), **`256×256`** crops, **`--augment`**, **`--edge-weight 0.15`**, **`20` epochs**, **`batch_size=4`**, **`lr=3e-4`**, **`14 GB` VRAM cap** on Quadro P5000. Archived at `https://huggingface.co/saurabh04/pgcp-ai-cloud-removal-results/commit/66b10e0819b2f4ce8a146d944f8d15eb841f6efd`:
 
 | Model | Ep | Best Val PSNR (Ep) | Test MAE ↓ | Test SAM (°) ↓ | Test PSNR (dB) ↑ | Test SSIM ↑ | Test NDVI Err ↓ | Params (M) | Peak VRAM (GB) | Infer (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **`cloud_gated_v5` (`V5`)** | 20 | 28.01 dB (E14) | **0.0285** | **8.132** | **28.95** | **0.868** | **0.1201** | 4.90 | **11.45** | **21.2** |
+| `proposed_swin_cgan_v2` (`V2`) | 20 | 27.77 dB (E06) | 0.0353 | 10.260 | 27.33 | 0.837 | 0.1573 | 4.90 | **11.29** | 21.8 |
+| **`cloud_gated_v5` (`V5`)** | 20 | **28.01 dB (E14)** | **0.0285** | **8.132** | **28.95** | **0.868** | **0.1201** | 4.90 | 11.45 | **21.2** |
+| **Delta (`V5 − V2`)** | — | **+0.24 dB** | **−0.0068 (−19.2%)** | **−2.128° (−20.7%)** | **+1.62 dB** | **+0.032** | **−0.0372 (−23.7%)** | +0.0016 M | +0.16 GB | **−0.6 ms** |
 
-- **Training curve:** Val PSNR rose from `26.28 dB` (E01) to peak **`28.01 dB`** (E14; `SSIM=0.848`, `SAM=8.84°`, `MAE=0.0405`, `NDVI_Err=0.1138`), then plateaued at `27.41–27.97 dB` through E20 (`train_loss` continued decreasing `0.0903 → 0.0846`).
-- **Epoch wall time:** Steady-state `~666.7 s` (`~11.1 min`) per epoch on Quadro P5000 (`workers=6`, `bs=4`).
-- **Per-scene held-out test breakdown (`cloud_gated_v5_test_scenes.csv`, `250` patches/scene):**
+- **Training curves:** `V2` peaked early at **E06** (`27.77 dB`, `train_loss=0.0892`) and then oscillated below peak (`27.02–27.66 dB`) while `train_loss` continued dropping to `0.0605` (E20). `V5` climbed steadily to **E14** (`28.01 dB`, `SSIM=0.848`, `SAM=8.84°`, `MAE=0.0405`, `NDVI_Err=0.1138`) and plateaued at `27.41–27.97 dB` through E20 (`train_loss=0.0846`), showing stronger held-out generalization (**`+1.62 dB` on test**).
+- **Per-scene held-out test breakdown (`*_test_scenes.csv`, `250` patches/scene):**
 
-| Scene ID | Patches | MAE ↓ | SAM (°) ↓ | PSNR (dB) ↑ | SSIM ↑ | NDVI Err ↓ |
-|---|---:|---:|---:|---:|---:|---:|
-| `115` | 250 | **0.0209** | 7.402 | **32.26** | 0.905 | 0.0924 |
-| `97` | 250 | 0.0210 | **5.448** | 31.31 | 0.909 | **0.0818** |
-| `58` | 250 | 0.0264 | 6.891 | 29.49 | **0.930** | 0.1074 |
-| `8` | 250 | 0.0331 | 10.367 | 28.48 | 0.832 | 0.1451 |
-| `109` | 250 | 0.0285 | 7.744 | 27.77 | 0.843 | 0.1128 |
-| `140` *(hardest)* | 250 | 0.0412 | 10.938 | 24.39 | 0.791 | 0.1809 |
+| Scene ID | Patches | `V2` PSNR / SSIM / SAM / MAE / NDVI Err | `V5` PSNR / SSIM / SAM / MAE / NDVI Err | PSNR Δ (`V5 − V2`) |
+|---|---:|---|---|---:|
+| `115` | 250 | 31.42 dB / 0.902 / 7.648° / 0.0231 / **0.0810** | **32.26 dB** / **0.905** / **7.402°** / **0.0209** / 0.0924 | **+0.84 dB** |
+| `97` | 250 | 27.84 dB / 0.887 / 6.254° / 0.0342 / 0.1092 | **31.31 dB** / **0.909** / **5.448°** / **0.0210** / **0.0818** | **+3.47 dB** |
+| `58` | 250 | 28.28 dB / 0.914 / 10.867° / 0.0318 / 0.2044 | **29.49 dB** / **0.930** / **6.891°** / **0.0264** / **0.1074** | **+1.21 dB** |
+| `8` | 250 | 24.92 dB / 0.708 / 15.646° / 0.0462 / 0.1805 | **28.48 dB** / **0.832** / **10.367°** / **0.0331** / **0.1451** | **+3.56 dB** |
+| `109` | 250 | 27.47 dB / 0.829 / 8.380° / 0.0313 / 0.1476 | **27.77 dB** / **0.843** / **7.744°** / **0.0285** / **0.1128** | **+0.31 dB** |
+| `140` *(hardest)* | 250 | 24.08 dB / 0.778 / 12.765° / 0.0453 / 0.2212 | **24.39 dB** / **0.791** / **10.938°** / **0.0412** / **0.1809** | **+0.31 dB** |
 
-- **Comparison guardrail:** Do **not** compare `v5_edge_full41` (`28.95 dB`) directly against `outputs_phase2_full41` `V2` (`27.16 dB`), which used unbalanced `[:1500]` slicing (omitting scenes `8`, `58`, `97`), `12` epochs, `bs=8`, no flips, and no edge loss. Wait for the matched overnight `v2_edge_full41` run on the identical split.
+- **`V5` wins 6/6 test scenes** on PSNR, SSIM, SAM, and MAE, and **5/6 scenes** on NDVI Err (`scene 115` favors `V2`: `0.0810` vs `0.0924`).
+- **Scope caveat:** `V5` vs `V2` measures the **combined** effect of `detail_gate`, `change_logits` (+ weak BCE `0.05`), and `2×2` pooled K/V attention. Isolating pooled attention alone requires a matched `V4` GPU run. Do **not** compare these balanced runs directly against unbalanced `outputs_phase2_full41`.
 
 ---
 
@@ -181,9 +183,9 @@ Even in 2-epoch pilots, scene difficulty varies by **> 16 dB** across test scene
 
 | Run | Evidence available | Final test results |
 |---|---|---|
-| V5 with flips and edge loss | Completed on `shavak` (`v5_edge_full41`, archived on Hugging Face `saurabh04/pgcp-ai-cloud-removal-results`, commit `600a7d6323bbada03048696d1fae330845d8fc5e`). | **`28.95 dB` PSNR**, `0.868` SSIM, `8.132°` SAM, `0.0285` MAE, `0.1201` NDVI Err (`11.45 GB` peak VRAM, `21.2 ms`) |
-| Matched V2 | Queued overnight on `shavak` (`run_v2_overnight.sh`, `PID 331403`, auto-uploading to HF `v2_edge_full41/`). | Pending completion |
-| Earlier DSen2-CR | The process had exited when checked. The last supplied validation snapshot was epoch 5 of 12 at 19.90 dB PSNR. | Completion and final test metrics unverified |
+| V5 with flips and edge loss | Completed on `shavak` (`v5_edge_full41`, archived on Hugging Face `saurabh04/pgcp-ai-cloud-removal-results`, commit `66b10e0819b2f4ce8a146d944f8d15eb841f6efd`). | **`28.95 dB` PSNR**, `0.868` SSIM, `8.132°` SAM, `0.0285` MAE, `0.1201` NDVI Err (`11.45 GB` peak VRAM, `21.2 ms`) |
+| Matched V2 | Completed on `shavak` (`v2_edge_full41`, byte-for-byte identical `split_manifest.json`, commit `66b10e0819b2f4ce8a146d944f8d15eb841f6efd`). | `27.33 dB` PSNR, `0.837` SSIM, `10.260°` SAM, `0.0353` MAE, `0.1573` NDVI Err (`11.29 GB` peak VRAM, `21.8 ms`) |
+| Historical `outputs_phase2_full41` `DSen2-CR` | Completed 12 epochs on unbalanced 41-scene split (archived on HF commit `66b10e0819b2f4ce8a146d944f8d15eb841f6efd`). | `18.81 dB` PSNR, `0.672` SSIM, `16.778°` SAM, `0.1116` MAE, `0.2447` NDVI Err (`8.17 GB`, `27.0 ms`; val stalled at `19.90 dB` across epochs 1–12) |
 
 The V5 and planned V2 runs use seed 42, 20 epochs, batch size 4, 256 × 256 crops, 48 base channels, six loader workers, a learning rate of 0.0003, synchronized flips, and edge-loss weight 0.15. The GPU memory cap is 14 GiB. Three V5 GPU samples showed 99–100% utilization and 4,074 MiB device memory use. Those samples provide neither peak training allocation nor an inference-speed measurement.
 

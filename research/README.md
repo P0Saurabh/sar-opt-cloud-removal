@@ -34,10 +34,9 @@ From [outputs_phase2_full41/benchmark_comparison.md](../p5000_benchmark/outputs_
 
 - [PAPER_MANUSCRIPT_TEMPLATE.md](PAPER_MANUSCRIPT_TEMPLATE.md) — Publication-style research paper draft (Abstract through Conclusion with Tables I–III populated from verified 20-scene P5000 runs plus 41-scene scale-up notes).
 - [CLOUD_TAXONOMY_AND_LOSS_ANALYSIS.md](CLOUD_TAXONOMY_AND_LOSS_ANALYSIS.md) — Optical vs. SAR signatures across cloud/shadow/water/urban classes, mathematical loss theory, and failure-mode mitigations.
-- [TECHNICAL_MASTER_REPORT.md](TECHNICAL_MASTER_REPORT.md) — Complete publication-style R&D dossier: problem formulation, 3-era literature review, mathematical spec, `v1`–`v5` evolution summary, memory/VRAM budget, LISS-IV band mapping, and technical Q&A guide.
+- [TECHNICAL_MASTER_REPORT.md](TECHNICAL_MASTER_REPORT.md) — Complete publication-style R&D dossier: problem formulation, 3-era literature review, mathematical spec, `v1`–`v5` evolution summary, memory/VRAM budget, and technical Q&A guide.
 - [ARCHITECTURE_RATIONALE.md](ARCHITECTURE_RATIONALE.md) — Mermaid architecture diagram, part-by-part deep dive (What, How, Why), and full model comparison table (`v1`–`v5` + baselines).
 - [LITERATURE_SYNTHESIS.md](LITERATURE_SYNTHESIS.md) — Comparative synthesis of all 13 SEN12MS-CR methods across 3 eras and the research gaps we address.
-- [LISS4_DOMAIN_ADAPTATION.md](LISS4_DOMAIN_ADAPTATION.md) — Sensor mapping, 5.8m SAR-Optical co-registration, cloud/shadow masking without SWIR, and transfer learning to ISRO LISS-IV.
 - [EXPERIMENTAL_PROTOCOL.md](EXPERIMENTAL_PROTOCOL.md) — Scene-level balanced split rules, `split_manifest.json` reproducibility, metric definitions, Phase 1 (20-scene) & Phase 2 (41-scene) results, and CPU pilots.
 - [references.bib](references.bib) — BibTeX citations for SEN12MS-CR and all 13 benchmarked papers.
 

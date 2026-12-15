@@ -1,17 +1,17 @@
-# Technical R&D Master Report: Multimodal Generative Cloud Removal for Optical & LISS-IV Satellite Imagery
+# Technical R&D Master Report: Multimodal Generative Cloud Removal for Sentinel-2 Satellite Imagery
 
 This report records the project design history. Use the [architecture guide](../docs/architecture.md) and [experiment ledger](../docs/experiments.md) for the V5 implementation and latest evidence.
 
-**Project:** Multimodal Generative Cloud Removal for Optical & LISS-IV Satellite Imagery  
+**Project:** Multimodal Generative Cloud Removal for Sentinel-2 Satellite Imagery (`SEN12MS-CR`)  
 **Benchmark Dataset:** SEN12MS-CR (`ROIs1158_spring` small-data validation + full-benchmark comparison)  
-**Target Deployment:** 16 GB NVIDIA Quadro P5000 (hard-capped at **12 GB VRAM**) → Transfer to **ISRO ResourceSat LISS-IV (5.8 m)**
+**Target Deployment:** 16 GB NVIDIA Quadro P5000 (hard-capped at **12 GB VRAM**) on `SEN12MS-CR` (`ROIs1158_spring`)
 
 ---
 
 ## 1. Problem Formulation & Physical Motivation
 
 ### 1.1 Why Optical Earth Observation Fails Under Clouds
-Over 50% of global spaceborne optical acquisitions are degraded by cloud cover, and in tropical/monsoon regions such as the Indian subcontinent, persistent cloud cover during Kharif/monsoon seasons can render high-resolution sensors like **ResourceSat LISS-IV (5.8 m)** unusable for weeks. Mathematically, a cloudy optical observation $\mathbf{X}_{\text{cloudy}} \in \mathbb{R}^{C \times H \times W}$ can be modeled as:
+Over 50% of global spaceborne optical acquisitions are degraded by cloud cover, and in tropical/monsoon regions such as the Indian subcontinent, persistent cloud cover during Kharif/monsoon seasons can render optical satellite sensors unusable for weeks. Mathematically, a cloudy optical observation $\mathbf{X}_{\text{cloudy}} \in \mathbb{R}^{C \times H \times W}$ can be modeled as:
 
 $$\mathbf{X}_{\text{cloudy}} = \mathbf{M}_{\text{clear}} \odot \mathbf{X}_{\text{clear}} + \mathbf{M}_{\text{haze}} \odot (\alpha \mathbf{X}_{\text{clear}} + (1 - \alpha)\mathbf{C}) + \mathbf{M}_{\text{thick}} \odot \mathbf{C}_{\text{opaque}}$$
 
@@ -117,20 +117,7 @@ where:
 
 ---
 
-## 4. Sentinel-2 Band Mapping & Transfer to ISRO LISS-IV
-
-| Band Role | Sentinel-2 Band (Index in `dataset.py`) | Wavelength | Res (S2) | LISS-IV Equivalent |
-|---|---|---|---|---|
-| **Green** | `B03` (index `2`) | `560 nm` | `10 m` | **LISS-IV B2 (`0.52–0.59 µm`, 5.8 m)** |
-| **Red** | `B04` (index `3`) | `665 nm` | `10 m` | **LISS-IV B3 (`0.62–0.68 µm`, 5.8 m)** |
-| **NIR** | `B08` (index `7`) | `842 nm` | `10 m` | **LISS-IV B4 (`0.77–0.86 µm`, 5.8 m)** |
-| **NDVI** | `(B08 - B04) / (B08 + B04)` | — | `10 m` | `(B4 - B3) / (B4 + B3)` (`5.8 m`) |
-
-See [LISS4_DOMAIN_ADAPTATION.md](LISS4_DOMAIN_ADAPTATION.md) for the full 5.8 m co-registration and 2-stage transfer-learning workflow.
-
----
-
-## 5. Technical Q&A Guide
+## 4. Technical Q&A Guide
 
 1. **Q: Why use a hybrid Swin/Transformer + cGAN instead of a Diffusion model like `DiffCR` or `EMRDM`?**  
    **A:** Diffusion models require 10–100 sequential denoising steps at inference time and heavy VRAM during training. Our single-pass Transformer + Cross-Modal Attention + PatchGAN achieves global context and sharp textures in **one forward pass** under a **12 GB VRAM cap**, making real-time operator dashboard inference practical.
@@ -141,15 +128,12 @@ See [LISS4_DOMAIN_ADAPTATION.md](LISS4_DOMAIN_ADAPTATION.md) for the full 5.8 m 
 3. **Q: How do you guarantee agricultural indices like NDVI are not distorted by GAN hallucinations?**  
    **A:** We explicitly supervise the generator with **Spectral Angle Mapper (`SAM`) loss** and **direct `NDVI` L1 loss** alongside pixel `L1` and PatchGAN adversarial loss, and validate `NDVI Error < 0.05` on held-out scenes.
 
-4. **Q: How does this transfer from 13-band 10m Sentinel-2 to 3-band 5.8m ISRO LISS-IV?**  
-   **A:** LISS-IV's 3 bands (`B2 Green, B3 Red, B4 NIR`) match Sentinel-2 `B03, B04, B08` physically. We pretrain the SAR encoder, cross-modal gates, and Transformer bottleneck on SEN12MS-CR, resample Sentinel-1 GRD to the 5.8m LISS-IV grid via `rasterio`, and fine-tune the 3-band input/output projections on LISS-IV + Sentinel-1 pairs.
-
-5. **Q: How do you ensure your small-data benchmark isn't overfitting or leaking data?**  
+4. **Q: How do you ensure your small-data benchmark isn't overfitting or leaking data?**  
    **A:** `build_scene_splits()` in [dataset.py](../p5000_benchmark/dataset.py) splits strictly by **`scene_id`** (never patch ID), so patches from the same geographic scene never appear in both training and test sets. Balanced round-robin subset sampling (`_balanced_subset`) and `split_manifest.json` enforce exact reproducibility across model comparisons.
 
 ---
 
-## 6. Implemented Model Evolution & Verified Results (`v1`–`v5`)
+## 5. Implemented Model Evolution & Verified Results (`v1`–`v5`)
 
 While Sections 1–5 document the core `ProposedSwinCGAN` framework, the benchmark suite in [p5000_benchmark/models.py](../p5000_benchmark/models.py) has evolved through five variants:
 

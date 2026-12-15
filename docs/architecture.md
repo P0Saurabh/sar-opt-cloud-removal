@@ -141,7 +141,7 @@ In `TransformerBottleneck` at `256×256` input (`32×32` bottleneck, $N_q = 1,02
 | **Bottleneck Attention (`32×32`)** | Full `1024 × 1024` QKV self-attention (`tx1`, `tx2`) | Full `1024 × 1024` QKV self-attention (`tx1`, `tx2`) | `pool_context=True`: `1024` queries × `256` pooled K/V |
 | **Decoder Attention** | `SEBlock(reduction=8)` after `dec3`, `dec2`, `dec1` | Inherited from `V2` | Inherited from `V2` |
 | **Auxiliary Gate Loss** | None | `0.05 * BCEWithLogits(logits, change_target)` | Same as `V4` |
-| **Verified GPU Status** | Verified (`20`-scene & `41`-scene on P5000; matched `v2_edge_full41` queued) | CPU pilot | Verified (`v5_edge_full41`: `28.95 dB`, `11.45 GB`, `21.2 ms`) |
+| **Verified GPU Status** | Verified (`20`-scene, historical `41`-scene, **and matched balanced `41`-scene `v2_edge_full41`: `27.33 dB`, `11.29 GB`, `21.8 ms`**) | CPU pilot (GPU ablation pending) | Verified (`v5_edge_full41`: **`28.95 dB`, `11.45 GB`, `21.2 ms`** — **`+1.62 dB`** vs matched `V2`) |
 
 ---
 
@@ -181,5 +181,5 @@ $$\mathcal{L} = \mathcal{L}_{\text{Charb}} + 2.0\,\mathcal{L}_{\text{cos}} + w_{
 |---|---|
 | **Engineering Contribution (Verified)** | Dual-stream `GroupNorm` encoders + 3-scale gated fusion + global bottleneck + `SEBlock` decoder (`ProposedSwinCGANV2`) fits on a single 16 GB Quadro P5000 (`13.46 GB` peak VRAM at `bs=8`), eliminates V1's Epoch-3 PatchGAN crash (`-2.74 dB`), fixes FP16 gradient overflow via FP32 losses, and beats same-split compact `DSen2-CR` on 5/5 metrics on the 20-scene split (`30.08 dB` vs `29.08 dB`, `20.6 ms` warmed-up). |
 | **Engineering Contribution (Verified)** | Scene-level non-leaking split + `_balanced_subset` round-robin sampling + `split_manifest.json` guardrail + Hann-blended STAC inference outputting `uint16` 13-band GeoTIFFs. |
-| **Research Hypothesis (Partially Verified / Open)** | `CloudGatedV5` (`v5_edge_full41`, `--augment`, `--edge-weight 0.15`) is verified on the balanced 41-scene split (`28.95 dB` PSNR, `0.868` SSIM, `8.132°` SAM, `0.0285` MAE, `0.1201` NDVI Err). Attributing gains separately to `detail_gate`, `change_logits`, `pool_context`, `--augment`, and `--edge-weight` still requires the matched `V2` (`v2_edge_full41`, queued) and `V4` GPU runs. |
-| **Research Hypothesis (Unverified)** | Whether `head_unc` provides calibrated error bounds, whether `NDVI Error < 0.05` is achievable without hurting PSNR/SAM, and whether Stage-B fine-tuning transfers effectively to 3-band `5.8 m` ISRO ResourceSat LISS-IV. |
+| **Research Hypothesis (Partially Verified / Open)** | On the exact same balanced 41-scene `split_manifest.json` (`20` ep, `--augment`, `--edge-weight 0.15`, HF commit `66b10e0819b2f4ce8a146d944f8d15eb841f6efd`), `CloudGatedV5` beats `ProposedSwinCGANV2` on **5/5 aggregate metrics** (`28.95` vs `27.33 dB` PSNR, `0.868` vs `0.837` SSIM, `8.132°` vs `10.260°` SAM, `0.0285` vs `0.0353` MAE, `0.1201` vs `0.1573` NDVI Err). Attributing gains separately to `detail_gate`, `change_logits`, and `pool_context` still requires a matched `V4` GPU run. |
+| **Research Hypothesis (Unverified)** | Whether `head_unc` provides calibrated error bounds and whether `NDVI Error < 0.05` is achievable without hurting PSNR/SAM. |

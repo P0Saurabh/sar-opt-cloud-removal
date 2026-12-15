@@ -7,7 +7,7 @@
 
 ## Abstract
 
-We study reconstruction of 13-band Sentinel-2 images from cloudy optical observations and Sentinel-1 radar. The system uses separate radar and optical encoders, gated fusion at three scales, and a transformer bottleneck. Its error head estimates mean absolute reconstruction error across bands. On a historical spring test set of 500 patches drawn from one held-out scene, V2 achieved 30.08 dB PSNR, 0.873 SSIM, and 6.974 degrees SAM. The locally implemented compact DSen2-CR achieved 29.08 dB PSNR on the same patches. A separate historical scale-up yielded 27.16 dB across three held-out scenes. V5 adds learned radar detail filtering, a weakly supervised correction map and pooled attention context. The balanced 41-scene V5 GPU run started, with final results pending. Transfer to LISS-IV remains a proposed experiment.
+We study reconstruction of 13-band Sentinel-2 images from cloudy optical observations and Sentinel-1 radar. The system uses separate radar and optical encoders, gated fusion at three scales, and a transformer bottleneck. Its error head estimates mean absolute reconstruction error across bands. On a historical spring test set of 500 patches drawn from one held-out scene, V2 achieved 30.08 dB PSNR, 0.873 SSIM, and 6.974 degrees SAM. The locally implemented compact DSen2-CR achieved 29.08 dB PSNR on the same patches. A separate historical scale-up yielded 27.16 dB across three held-out scenes. V5 adds learned radar detail filtering, a weakly supervised correction map and pooled attention context. The balanced 41-scene V5 GPU run started, with final results pending.
 
 **Index terms.** Cloud removal, SAR-optical fusion, multispectral reconstruction, transformer, SEN12MS-CR.
 
@@ -15,7 +15,7 @@ We study reconstruction of 13-band Sentinel-2 images from cloudy optical observa
 
 ## I. Introduction
 
-Spaceborne optical remote sensing underpins national-scale agricultural yield estimation, forest cover mapping, water-body monitoring, and rapid disaster assessment. However, global studies indicate that more than half of all optical satellite acquisitions are partially or wholly obscured by clouds, with tropical and monsoon regions experiencing multi-week observation blackouts. High-resolution optical sensors such as **ISRO's ResourceSat-2/2A LISS-IV** (`5.8 m` spatial resolution across Green, Red, and Near-Infrared bands) are especially vulnerable to data loss from dense cumulus clouds and their cast shadows.
+Spaceborne optical remote sensing underpins national-scale agricultural yield estimation, forest cover mapping, water-body monitoring, and rapid disaster assessment. However, global studies indicate that more than half of all optical satellite acquisitions are partially or wholly obscured by clouds, with tropical and monsoon regions experiencing multi-week observation blackouts. Multispectral optical sensors such as **Sentinel-2 MSI** are especially vulnerable to data loss from dense cumulus clouds and their cast shadows.
 
 Formally, an observed cloudy multi-spectral image $\mathbf{X}_{\text{cloudy}} \in \mathbb{R}^{C \times H \times W}$ is a spatially varying degradation of the true underlying surface reflectance $\mathbf{X}_{\text{clear}} \in \mathbb{R}^{C \times H \times W}$:
 
@@ -25,7 +25,7 @@ where $\mathbf{M}_{\text{clear}}$, $\mathbf{M}_{\text{haze}}$, and $\mathbf{M}_{
 
 **Synthetic Aperture Radar (SAR)** sensors—such as Copernicus **Sentinel-1** (C-band, `5.405 GHz`)—operate at microwave wavelengths that penetrate clouds, haze, and darkness unimpeded. Dual-polarization backscatter ($\sigma^0_{\text{VV}}$ and $\sigma^0_{\text{VH}}$) captures surface roughness, soil moisture, urban double-bounce geometry, and vegetation volume scattering beneath clouds. Yet SAR imagery alone lacks spectral color bands (preventing direct computation of agricultural indices like NDVI) and exhibits multiplicative **speckle noise** alongside geometric terrain effects.
 
-Existing multimodal deep learning approaches face three practical bottlenecks when deployed for operational EO pipelines like LISS-IV:
+Existing multimodal deep learning approaches face three practical bottlenecks when deployed for operational EO pipelines:
 1. **Speckle Leakage in Early Fusion:** Early cGANs (`McGAN`, `SAR-Opt-cGAN`) concatenate raw SAR and optical channels at layer 0, contaminating cloud-free optical regions with radar speckle and producing high spectral distortion (`SAM > 14°`).
 2. **Local Receptive Field vs. Compute Trade-off:** Pure CNN residual networks (`DSen2-CR`) lack global attention across large clouds, whereas modern diffusion models (`DiffCR`, `EMRDM`) require multi-step iterative sampling and heavy GPU memory that hinder real-time operator dashboards.
 3. **Lack of Operator Confidence Scoring:** Most high-performing reconstruction networks (`ACA-Net`, `DiffCR`, `ECRformer`) output deterministic point estimates without region-wise uncertainty maps, leaving EO analysts unable to distinguish high-confidence reconstructions from ambiguous areas.
@@ -35,7 +35,7 @@ To address these gaps, our work makes four primary contributions:
 1. **Hybrid Dual-Stream Cross-Modal Architecture (`ProposedSwinCGAN`):** We decouple optical and SAR feature extraction into separate `GroupNorm + SiLU` residual encoders, fuse them via learned multi-scale **Cross-Modal Attention Gates**, and model long-range clear-to-cloudy context using a **Multi-Head Transformer Bottleneck** at $1/8$ resolution.
 2. **Spectral- & Vegetation-Preserving Objective:** We couple a conditional **PatchGAN discriminator** with explicit **L1**, **Spectral Angle Mapper (SAM)**, and **NDVI** losses, ensuring reconstructed imagery preserves quantitative vegetation health indices alongside sharp spatial edges.
 3. **Single-Pass Aleatoric Uncertainty Quantification:** We integrate a lightweight `Softplus` uncertainty head trained to estimate per-pixel reconstruction error, providing **Region-Wise Uncertainty Maps** alongside cloud-removed imagery in a single forward pass.
-4. **Hardware-Bounded Protocol & LISS-IV Transferability:** We validate under a strict **scene-level split** (preventing spatial patch leakage) within a **12 GB VRAM cap** on SEN12MS-CR (`ROIs1158_spring`) and establish a 2-stage transfer protocol from Sentinel-2 (`B03/B04/B08`) to `5.8 m` ISRO ResourceSat LISS-IV (`B2/B3/B4`).
+4. **Hardware-Bounded Leakage-Free Protocol:** We validate under a strict **scene-level split** (preventing spatial patch leakage) within a **12 GB VRAM cap** on SEN12MS-CR (`ROIs1158_spring`).
 
 ---
 
@@ -99,16 +99,7 @@ $$\mathcal{L}_{\text{SAM}} = \frac{1}{HW}\sum_{i,j} \arccos\left(\frac{\langle \
 
 ---
 
-## IV. Transfer Learning & Adaptation to ISRO ResourceSat LISS-IV (`5.8 m`)
-
-To deploy our SEN12MS-CR-trained model on **ISRO ResourceSat LISS-IV** telemetry:
-1. **Spectral Band Alignment:** LISS-IV's 3 VNIR bands—`B2 Green (0.52–0.59 µm)`, `B3 Red (0.62–0.68 µm)`, and `B4 NIR (0.77–0.86 µm)`—correspond directly to Sentinel-2 `B03`, `B04`, and `B08`. The pretrained SAR encoder, Cross-Modal Attention gates, and Transformer bottleneck are preserved, while the optical input/output projections are sliced/adapted to 3 channels.
-2. **5.8 m Spatial Co-Registration:** Copernicus Sentinel-1 GRD (`10 m`) is radiometrically calibrated ($\sigma^0$ dB), terrain-corrected via SRTM DEM, and bilinearly resampled onto the exact UTM `5.8 m` grid of the LISS-IV scene via `rasterio`.
-3. **Cloud & Shadow Disambiguation Without SWIR:** Because LISS-IV lacks Sentinel-2's `B10` Cirrus and `B11/B12` SWIR bands, joint VNIR+SAR feature encoding enables the network to distinguish dark water bodies (low optical + low SAR specular backscatter) from cloud shadows (low optical + normal terrain SAR backscatter).
-
----
-
-## V. Experimental Setup & Evaluation Protocol
+## IV. Experimental Setup & Evaluation Protocol
 
 ### A. Dataset & Scene-Level Anti-Leakage Split
 Experiments are conducted on the **SEN12MS-CR** `ROIs1158_spring` subset (`41` geographic scenes, `29,117` co-registered $256 \times 256$ triplets). Crucially, splits are constructed strictly by **`scene_id`** (`70%` train / `15%` validation / `15%` test) rather than by patch ID, ensuring that geographically adjacent patches never leak across training and evaluation splits.
@@ -189,7 +180,7 @@ Scaling `ProposedSwinCGANV2` to all `41` spring scenes (`6,000` train / `1,500` 
 ## VII. Conclusion & Future Work
 
 The historical test results support a same-split comparison on the recorded patches. Use the [evidence ledger](../docs/experiments.md) to verify the scope of any broader claim and record the balanced V2/V5 results when available.
-We presented **`ProposedSwinCGAN`**, a memory-bounded, single-pass multimodal cloud-removal framework tailored for operational Earth Observation and ISRO ResourceSat LISS-IV imagery. By combining dual-stream SAR-optical encoders, spatially-adaptive cross-modal attention gates, a global Transformer bottleneck, spectral/NDVI-preserving losses, and per-pixel aleatoric uncertainty estimation, our framework bridges the gap between high-accuracy research models and real-time 12 GB VRAM operator deployment. Future work will complete fine-tuning on paired `5.8 m` LISS-IV + Sentinel-1 scenes from the ISRO Bhuvan geoportal and integrate the ONNX-exported model into the interactive operator dashboard.
+We presented **`ProposedSwinCGAN`**, a memory-bounded, single-pass multimodal cloud-removal framework tailored for operational Earth Observation with Sentinel-2 imagery. By combining dual-stream SAR-optical encoders, spatially-adaptive cross-modal attention gates, a global Transformer bottleneck, spectral/NDVI-preserving losses, and per-pixel aleatoric uncertainty estimation, our framework bridges the gap between high-accuracy research models and real-time 12 GB VRAM operator deployment. Future work will focus on controlled balanced 41-scene ablations and integrating the model into the interactive operator dashboard.
 
 ---
 

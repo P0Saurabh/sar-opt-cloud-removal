@@ -1,12 +1,15 @@
 # Multimodal SAR–Optical Cloud Removal for Sentinel-2 (`SEN12MS-CR`)
 
-Reconstructs cloud-free **13-band Sentinel-2** surface reflectance (`[0, 1]` scaled from `0–10,000`) and a **per-pixel reconstruction-error map** from cloudy Sentinel-2 imagery plus cloud-penetrating **Sentinel-1 C-band SAR (VV/VH)**, with export to a **13-band `uint16` GeoTIFF** and a display-only **enhanced RGB PNG**. Built for single-GPU training on a **16 GB NVIDIA Quadro P5000** (`shavak`) and designed for downstream band adaptation to 3-band **ISRO ResourceSat LISS-IV (`5.8 m`)** (see [research/LISS4_DOMAIN_ADAPTATION.md](research/LISS4_DOMAIN_ADAPTATION.md)).
+Reconstructs cloud-free **13-band Sentinel-2** surface reflectance (`[0, 1]` scaled from `0–10,000`) and a **per-pixel reconstruction-error map** from cloudy Sentinel-2 imagery plus cloud-penetrating **Sentinel-1 C-band SAR (VV/VH)**, with export to a **13-band `uint16` GeoTIFF** and a display-only **enhanced RGB PNG**. Built for single-GPU training on a **16 GB NVIDIA Quadro P5000** (`shavak`).
 
 > **Strongest verified GPU results (separate splits—do not mix):**
-> - **Balanced 41-scene split (`1,500` test patches, `250`/scene across 6 held-out scenes, `v5_edge_full41`):** **`CloudGatedV5` (`4.90 M` params, `20` ep, `--augment`, `--edge-weight 0.15`)** achieved **`28.95 dB` PSNR**, **`0.868` SSIM**, **`8.132°` SAM**, **`0.0285` MAE**, and **`0.1201` NDVI error** at **`11.45 GB` peak VRAM** (`bs=4`) and **`21.2 ms` per `256×256` patch** (warmed-up). Archived on Hugging Face (`saurabh04/pgcp-ai-cloud-removal-results`, `v5_edge_full41/`).
+> - **Balanced 41-scene split (`1,500` test patches, `250`/scene across 6 held-out scenes, identical `split_manifest.json`, HF commit `66b10e0819b2f4ce8a146d944f8d15eb841f6efd`):**
+>   - **`CloudGatedV5` (`v5_edge_full41`, `4.90 M` params, `20` ep, `--augment`, `--edge-weight 0.15`):** **`28.95 dB` PSNR**, **`0.868` SSIM**, **`8.132°` SAM**, **`0.0285` MAE**, **`0.1201` NDVI Err**, **`11.45 GB` peak VRAM**, **`21.2 ms`/patch**.
+>   - **Matched `ProposedSwinCGANV2` (`v2_edge_full41`, identical manifest & training recipe):** **`27.33 dB` PSNR**, **`0.837` SSIM**, **`10.260°` SAM**, **`0.0353` MAE**, **`0.1573` NDVI Err**, **`11.29 GB` peak VRAM**, **`21.8 ms`/patch**.
+>   - **`V5` beats matched `V2` on 5/5 aggregate metrics** (`+1.62 dB` PSNR, `+0.032` SSIM, `−2.128°` SAM, `−19.2%` MAE, `−23.7%` NDVI Err) and on **6/6 held-out test scenes** on PSNR/SSIM/MAE/SAM.
 > - **Historical 20-scene split (`500` test patches, single test scene `119`, `outputs_phase1_20s`):** **`ProposedSwinCGANV2` (`4.90 M` params, `15` ep)** reached **`30.08 dB` PSNR**, **`0.873` SSIM**, **`6.974°` SAM**, **`0.0222` MAE**, and **`0.1118` NDVI error** (`+1.00 dB` over same-split compact `DSen2-CR`). A separate historical 41-scene run (`outputs_phase2_full41`, 3 test scenes) recorded **`27.16 dB`**. See the [evidence ledger](docs/experiments.md).
 
-**Current experiment.** `cloud_gated_v5` (`v5_edge_full41`) completed on the P5000 and auto-uploaded to Hugging Face. The matched 20-epoch `V2` run (`v2_edge_full41`) is queued overnight on `shavak` with auto-upload enabled. See the [overnight runbook](docs/reproduction.md#overnight-v2-after-v5).
+**Current experiment.** Both matched balanced 41-scene 20-epoch runs (`v5_edge_full41` and `v2_edge_full41`) are **completed and archived** on Hugging Face (`saurabh04/pgcp-ai-cloud-removal-results`, commit `66b10e0819b2f4ce8a146d944f8d15eb841f6efd`) with byte-for-byte identical `split_manifest.json`. See the [evidence ledger](docs/experiments.md#45-matched-balanced-41-scene-gpu-runs-v5_edge_full41-vs-v2_edge_full41-hugging-face-archive).
 
 ---
 
@@ -123,7 +126,7 @@ For an interactive Leaflet web UI, run `python live_map_app.py --port 8765` from
 | [docs/architecture.md](docs/architecture.md) | C-DAC evaluator, ML engineer | V5 `256×256` data flow & tensor shapes, Mermaid diagram, naming audit vs implementation, V2/V4/V5 comparison, losses & weights, GeoTIFF vs enhanced RGB vs error head, engineering claims vs hypotheses. |
 | [docs/experiments.md](docs/experiments.md) | C-DAC evaluator, ML engineer | Complete run-by-run evidence ledger, dataset provenance, balanced vs unbalanced split audit, metric definitions & units, per-scene CSVs, heavy-cloud failures, discrepancies, and proposed ablation plan. |
 | [docs/reproduction.md](docs/reproduction.md) | ML engineer | Exact working-directory commands, dataset directory layouts, CUDA verification, P5000 training/monitoring/resumption, checkpoint resolution, and GeoTIFF/PNG export. |
-| [research/README.md](research/README.md) | Researcher | Literature PDFs, [CLOUD_TAXONOMY_AND_LOSS_ANALYSIS.md](research/CLOUD_TAXONOMY_AND_LOSS_ANALYSIS.md), [LISS4_DOMAIN_ADAPTATION.md](research/LISS4_DOMAIN_ADAPTATION.md), [LITERATURE_SYNTHESIS.md](research/LITERATURE_SYNTHESIS.md), [references.bib](research/references.bib). |
+| [research/README.md](research/README.md) | Researcher | Literature PDFs, [CLOUD_TAXONOMY_AND_LOSS_ANALYSIS.md](research/CLOUD_TAXONOMY_AND_LOSS_ANALYSIS.md), [LITERATURE_SYNTHESIS.md](research/LITERATURE_SYNTHESIS.md), [references.bib](research/references.bib). |
 
 ---
 

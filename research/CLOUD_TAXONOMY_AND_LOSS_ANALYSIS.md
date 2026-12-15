@@ -2,7 +2,7 @@
 
 The taxonomy describes expected signatures and model behavior. V4/V5 use a weak correction-strength target derived from paired image differences. Exact preservation of clear pixels and calibrated uncertainty require additional validation. See the [implemented objectives](../docs/architecture.md#6-loss-functions--exact-weighting-run_benchmarkpy).
 
-This document provides the deeper physical, spectral, and mathematical analysis behind our multimodal cloud-removal framework for **SEN12MS-CR** and **ISRO ResourceSat LISS-IV**.
+This document provides the deeper physical, spectral, and mathematical analysis behind our multimodal cloud-removal framework for **SEN12MS-CR** (Sentinel-1 & Sentinel-2).
 
 ---
 
@@ -10,7 +10,7 @@ This document provides the deeper physical, spectral, and mathematical analysis 
 
 Understanding how each atmospheric and surface class behaves across **Optical VNIR/SWIR** and **Sentinel-1 C-Band SAR** explains *why* dual-stream gated fusion succeeds where optical-only models fail:
 
-| Atmospheric / Surface Class | Optical Signature (S2 / LISS-IV) | Sentinel-1 SAR Signature ($\sigma^0_{\text{VV}}, \sigma^0_{\text{VH}}$) | Disambiguation Strategy in `ProposedSwinCGAN` |
+| Atmospheric / Surface Class | Optical Signature (Sentinel-2) | Sentinel-1 SAR Signature ($\sigma^0_{\text{VV}}, \sigma^0_{\text{VH}}$) | Disambiguation Strategy in `ProposedSwinCGAN` |
 |---|---|---|---|
 | **Clear Vegetation / Crops** | Low Red (`B04`), High NIR (`B08`), High NDVI (`0.4–0.8`) | Moderate-to-High `VH` (volume scattering from canopy) | Spatial gate $g \to 0$; residual skip preserves exact optical reflectance. |
 | **Thin Cirrus / Haze** | Elevated Blue/Aerosol (`B01/B02`), attenuated contrast, `B10 > 0` (S2) | **Unaffected** (clean terrain edges & roughness) | Partial gate $g \in (0.2, 0.5)$; Transformer restores global contrast. |
@@ -42,7 +42,7 @@ $$\theta(\hat{\mathbf{x}}, \mathbf{x}) = \arccos\left(\frac{\langle \hat{\mathbf
 Because $\theta$ is **scale-invariant**, $\mathcal{L}_{\text{SAM}}$ directly enforces faithful spectral shape across all wavelengths.
 
 ### Why Explicit $\mathcal{L}_{\text{NDVI}}$?
-In precision agriculture and forestry (key ISRO LISS-IV applications), NDVI is sensitive to small errors in `Red (B04)` and `NIR (B08)` when `Red + NIR` is small. Adding $\lambda_{\text{NDVI}}\mathcal{L}_{\text{NDVI}}$ directly penalizes vegetation-index drift so reconstructed scenes satisfy **`NDVI Error < 0.05`**.
+In precision agriculture and forestry, NDVI is sensitive to small errors in `Red (B04)` and `NIR (B08)` when `Red + NIR` is small. Adding $\lambda_{\text{NDVI}}\mathcal{L}_{\text{NDVI}}$ directly penalizes vegetation-index drift so reconstructed scenes satisfy **`NDVI Error < 0.05`**.
 
 ### Why Aleatoric Uncertainty Loss ($\mathcal{L}_{\text{Unc}}$)?
 By training `head_unc` ($\hat{\mathbf{U}} \ge 0$) to predict the pixel-wise reconstruction residual $|\hat{\mathbf{X}} - \mathbf{X}|$, the model learns **where it is likely to be uncertain** (e.g., dense clouds over rapidly changing floodwater or steep terrain) and surfaces those regions to the EO operator.
@@ -54,6 +54,5 @@ By training `head_unc` ($\hat{\mathbf{U}} \ge 0$) to predict the pixel-wise reco
 | Failure Mode | Physical Root Cause | Mitigation in Our Pipeline |
 |---|---|---|
 | **SAR Foreshortening / Layover (Himalayan / Western Ghats Terrain)** | Side-looking radar geometry distorts steep slopes (> 30°). | SRTM 30m DEM terrain correction during Sentinel-1 GRD preprocessing + Uncertainty Head flags high-error slopes. |
-| **Temporal Change Between SAR & Optical** | Rapid flooding or crop harvesting occurs between S1 and S2/LISS-IV pass dates. | Keep acquisition window tight ($\le 3\text{–}5$ days); use `CrossModalAttentionFusion` to prefer optical when clouds are thin. |
+| **Temporal Change Between SAR & Optical** | Rapid flooding or crop harvesting occurs between S1 and S2 pass dates. | Keep acquisition window tight ($\le 3\text{–}5$ days); use `CrossModalAttentionFusion` to prefer optical when clouds are thin. |
 | **100% Cloud Coverage Over Entire Patch** | Zero clear pixels inside a $256\times 256$ tile for Transformer global color reference. | Tile with overlapping context or run full-scene sliding-window inference with larger surrounding clear context. |
-| **Cross-Sensor Radiometric Shift (S2 → LISS-IV)** | Slight band-response & bit-depth differences between MSI and LISS-IV. | Percentile/TOA reflectance normalization + Stage-B fine-tuning of 3-band `opt1`/`head_res` layers. |

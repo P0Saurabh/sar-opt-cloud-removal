@@ -1,7 +1,7 @@
 # Architecture Rationale, Diagrams & Part-by-Part Deep Dive
 
 Sections 1–5 record the V1–V3 design history. The [current architecture guide](../docs/architecture.md) documents V4/V5, the reconstruction-error head, and the exact loss weights.
-**Project:** Generative AI-Based Cloud Removal and Reconstruction for LISS-IV Satellite Imagery  
+**Project:** Multimodal SAR–Optical Cloud Removal for Sentinel-2 Satellite Imagery (`SEN12MS-CR`)  
 **Benchmark Dataset:** SEN12MS-CR (`ROIs1158_spring` small-data validation on NVIDIA Quadro P5000, 12 GB VRAM cap)
 
 ---
@@ -116,7 +116,7 @@ flowchart TB
 
 ### Part 6: Aleatoric Uncertainty Head (`head_unc`)
 - **What it does:** A lightweight `Softplus` branch off the final decoder feature map outputs a `(B, 1, 256, 256)` **Region-Wise Uncertainty Map**, trained to match the per-pixel reconstruction error $|\hat{Y} - Y|$.
-- **Why:** Provides operational confidence for EO analysis. When an EO operator inspects a reconstructed LISS-IV scene, high-uncertainty regions immediately flag where thick clouds + weak SAR contrast may require manual verification.
+- **Why:** Provides operational confidence for EO analysis. When an EO operator inspects a reconstructed Sentinel-2 scene, high-uncertainty regions immediately flag where thick clouds + weak SAR contrast may require manual verification.
 
 ### Part 7: `PatchDiscriminator` & Composite Domain Loss
 - **What it does:** Combines a conditional PatchGAN discriminator $D(S2_{\text{cloudy}}, S1, S2)$ with a multi-objective generator loss:

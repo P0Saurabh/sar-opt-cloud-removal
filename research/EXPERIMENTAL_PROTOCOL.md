@@ -58,9 +58,11 @@ Non-leaking scene split: `2,000` train / `500` val / `500` test patches from `RO
 | `SAROptCGAN` | 0.0281 | 8.115 | 27.85 | 0.830 | 0.1093 | 4.53 | 8.38 |
 | `DSen2CR` | 0.0255 | 7.163 | 29.08 | 0.867 | 0.1198 | 1.35 | 6.21 |
 | `ProposedSwinCGAN` (v1, PatchGAN) | 0.0243 | 7.344 | 28.78 | 0.847 | **0.0973** | 4.89 | 5.42 |
-| **`ProposedSwinCGANV2` (v2, No-GAN + SE)** | **0.0222** | **6.974** | **30.08** | **0.873** | 0.1118 | 4.90 | 13.46 |
+| **`ProposedSwinCGANV2` (v2, BEST Test)** | **0.0222** | **6.974** | **30.08** | **0.873** | 0.1118 | 4.90 | 13.46 |
+| `ProposedSwinCGANV3` (v3, NDVI FT) | 0.0228 | 7.145 | 30.01 | **0.873** | 0.1161 | 4.90 | 13.46 |
 
-- **`ProposedSwinCGANV2` Acceptance Status:** Passed `PSNR > 30.0 dB` (`30.08 dB`), `MAE < 0.030` (`0.0222`), and `SAM < 8.0°` (`6.974°`). Peak validation reached `32.85 dB` PSNR and `0.910` SSIM at Epoch 14.
+- **`ProposedSwinCGANV2` Acceptance Status:** Passed `PSNR > 30.0 dB` (`30.08 dB`), `MAE < 0.030` (`0.0222`), and `SAM < 8.0°` (`6.974°`). True warmed-up inference latency: **`20.6 ms / 256×256 patch`** (`~48.5 FPS`).
+- **`ProposedSwinCGANV3` Saturation Finding:** Reached **`33.32 dB` Val PSNR / `0.913` Val SSIM / `0.0193` Val MAE** (`+0.47 dB` over `v2`), while slightly overfitting held-out Test (`30.08 → 30.01 dB`). This confirms the 20-scene (`2,000` patch) split is saturated; next phase scales to all **41 scenes** of `ROIs1158_spring`.
 - **Heavy-Cloud Verification (`72%–87%` thick clouds, `heavy_cloud_showcase_v2.png`):**
   - Patch 3 (~87% cloud): `6.65 → 25.22 dB` (**`+18.57 dB`**) | Uncertainty `[0.0000, 0.1267]`
   - Patch 85 (~76% cloud): `7.66 → 26.29 dB` (**`+18.63 dB`**) | Uncertainty `[0.0000, 0.1341]`

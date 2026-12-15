@@ -19,3 +19,4 @@
 | Baseline (Same Split): SAR-Opt-cGAN | 0.0281 | 8.115 | 27.85 | 0.830 | 0.1093 | 4.53 | 8.38 | 59.5 | P5000 (ROIs1158_spring, 500 test patches) |
 | Ours: Proposed Hybrid Swin-cGAN + Uncertainty | 0.0243 | 7.344 | 28.78 | 0.847 | 0.0973 | 4.89 | 5.42 | 72.4 | P5000 (ROIs1158_spring, 500 test patches) |
 | Ours v2: Improved Hybrid Swin-SE + Uncertainty (No-GAN) | 0.0222 | 6.974 | 30.08 | 0.873 | 0.1118 | 4.90 | 13.46 | 2004.2 | P5000 (ROIs1158_spring, 500 test patches) |
+| Ours v3: Hybrid Swin-SE + Uncertainty (NDVI Fine-Tuned) | 0.0228 | 7.145 | 30.01 | 0.873 | 0.1161 | 4.90 | 13.46 | 20.6 | P5000 (ROIs1158_spring, 500 test patches) |

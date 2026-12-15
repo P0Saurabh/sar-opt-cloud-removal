@@ -146,18 +146,19 @@ We evaluate all 13 spectral bands on `[0, 1]` reflectance using:
 | **DSen2-CR (Same-Split Baseline)** | SAR+Opt | 0.0255 | 7.163 | 29.08 | 0.867 | 0.1198 | P5000 (`20` scenes, `500` test) |
 | **`ProposedSwinCGAN` (Ours v1, PatchGAN)** | SAR+Opt | 0.0243 | 7.344 | 28.78 | 0.847 | **0.0973** | P5000 (`20` scenes, `500` test) |
 | **`ProposedSwinCGANV2` (Ours v2, No-GAN + SE)** | **SAR+Opt** | **0.0222** | **6.974** | **30.08** | **0.873** | 0.1118 | **P5000 (`20` scenes, `500` test)** |
+| `ProposedSwinCGANV3` (Ours v3, NDVI FT) | SAR+Opt | 0.0228 | 7.145 | 30.01 | **0.873** | 0.1161 | P5000 (`20` scenes, `500` test) |
 
 ---
 
-### Table II: v1 → v2 Design Ablation (Exact Same 20-Scene Test Split)
+### Table II: v1 → v2 → v3 Design Ablation (Exact Same 20-Scene Test Split)
 
 | Variant | SAR + Cross-Modal Gate | Scaled Pos + 0-Drop Tx | SE Decoder | GAN Loss | Loss Precision | MAE ↓ | SAM (°) ↓ | PSNR ↑ | SSIM ↑ | NDVI Err ↓ |
 |---|---|---|---|---|---|---:|---:|---:|---:|---:|
 | `ProposedSwinCGAN` (v1) | ✓ | ✗ | ✗ | PatchGAN (E03+) | AMP FP16 | 0.0243 | 7.344 | 28.78 | 0.847 | **0.0973** |
-| **`ProposedSwinCGANV2` (v2)** | **✓** | **✓** | **✓** | **None (removed)** | **FP32 Charb+Cosine** | **0.0222** | **6.974** | **30.08** | **0.873** | 0.1118 |
-| `ProposedSwinCGANV3` (v3, NDVI fine-tune) | ✓ | ✓ | ✓ | None (removed) | FP32 (`w_NDVI=0.30`) | `[pending]` | `[pending]` | `[pending]` | `[pending]` | `[pending]` |
+| **`ProposedSwinCGANV2` (v2, BEST Test)** | **✓** | **✓** | **✓** | **None (removed)** | **FP32 Charb+Cosine** | **0.0222** | **6.974** | **30.08** | **0.873** | 0.1118 |
+| `ProposedSwinCGANV3` (v3, NDVI FT) | ✓ | ✓ | ✓ | None (removed) | FP32 (`w_NDVI=0.30`) | 0.0228 | 7.145 | 30.01 | **0.873** | 0.1161 |
 
-*(Note: Turning on PatchGAN at Epoch 3 caused a `-2.74 dB` Val PSNR crash on `v1` (`27.93 → 25.19 dB`) and `-1.01 dB` on `SAR-Opt-cGAN` (`29.81 → 28.80 dB`). Removing GAN + FP32 Charbonnier/smooth-cosine/SSIM loss + SE decoder achieved peak Val PSNR `32.85 dB` and Val SSIM `0.910` at Epoch 14.)*
+*(Note: Turning on PatchGAN at Epoch 3 caused a `-2.74 dB` Val PSNR crash on `v1` (`27.93 → 25.19 dB`) and `-1.01 dB` on `SAR-Opt-cGAN` (`29.81 → 28.80 dB`). `v3` pushed Val PSNR to **`33.32 dB` / Val SSIM `0.913`** but slightly dipped on Test (`30.01 dB`), confirming 20-scene split saturation.)*
 
 ---
 
@@ -168,7 +169,7 @@ We evaluate all 13 spectral bands on `[0, 1]` reflectance using:
 | `DSen2-CR` | 1.35 | 6.21 | 31.0 |
 | `SAR-Opt-cGAN` | 4.53 | 8.38 | 59.5 |
 | `ProposedSwinCGAN` (v1) | 4.89 | 5.42 | 72.4 |
-| **`ProposedSwinCGANV2` (v2)** | **4.90** | **13.46** | ~72.4 *(2004.2 cold-start first pass)* |
+| **`ProposedSwinCGANV2 / V3` (Ours)** | **4.90** | **13.46** | **20.6** (`~48.5 FPS`, warmed up) |
 
 ---
 

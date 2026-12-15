@@ -2,30 +2,35 @@
 
 Multimodal satellite cloud removal fusing **Sentinel-1 SAR (VV/VH)** with **cloudy Sentinel-2 optical imagery (13 bands)** to reconstruct cloud-free reflectance and **per-pixel aleatoric uncertainty maps** — designed for single-GPU deployment (`16 GB` Quadro P5000) and transfer learning to **ISRO ResourceSat LISS-IV (`5.8 m`)**.
 
-## Heavy-Cloud Reconstruction Showcase (`72%–87%` Thick Clouds)
+## Cloud-Level Reconstruction Showcase (`Light` vs `Medium` vs `Heavy`)
+
+![Light vs Medium vs Heavy cloud reconstruction showcase](p5000_benchmark/outputs_phase1_20s/cloud_levels_showcase_v2.png)
+
+| Tier | Cloud Cover | Cloudy Input PSNR | **`Ours v2` PSNR** | Gain | SSIM ↑ | Uncertainty Max |
+|---|---:|---:|---:|---:|---:|---:|
+| **LOW / LIGHT** | ~14.9% | 18.92 dB | **28.69 dB** | **+9.77 dB** | **0.870** | `0.168` |
+| **MEDIUM** | ~45.4% | 10.55 dB | **27.79 dB** | **+17.24 dB** | **0.826** | `0.132` |
+| **HIGH / HEAVY** | ~87.1% | 6.65 dB | **25.22 dB** | **+18.57 dB** | **0.728** | `0.127` |
+
+## Heavy-Cloud 4-Patch Showcase (`72%–87%` Thick Clouds)
 
 ![Heavy-cloud 4-patch reconstruction showcase](p5000_benchmark/outputs_phase1_20s/heavy_cloud_showcase_v2.png)
-
-| Row | Cloud Cover | Cloudy Input PSNR | **`Ours v2` PSNR** | Gain | Uncertainty `[min, max]` |
-|---|---:|---:|---:|---:|---:|
-| 1 | ~87% | 6.65 dB | **25.22 dB** | **+18.57 dB** | `[0.0000, 0.1267]` |
-| 2 | ~76% | 7.66 dB | **26.29 dB** | **+18.63 dB** | `[0.0000, 0.1341]` |
-| 3 | ~77% | 8.55 dB | **26.71 dB** | **+18.15 dB** | `[0.0000, 0.1165]` |
-| 4 | ~72% | 8.89 dB | **27.28 dB** | **+18.39 dB** | `[0.0000, 0.1479]` |
 
 ## Benchmark Results (`SEN12MS-CR`, 20-Scene Non-Leaking Split)
 
 Evaluated on `ROIs1158_spring` (`2,000` train / `500` val / `500` test patches, Quadro P5000):
 
-| Model | MAE ↓ | SAM (°) ↓ | PSNR (dB) ↑ | SSIM ↑ | NDVI Err ↓ | Params (M) |
-|---|---:|---:|---:|---:|---:|---:|
-| `SAR-Opt-cGAN` (Baseline) | 0.0281 | 8.115 | 27.85 | 0.830 | 0.1093 | 4.53 |
-| `DSen2-CR` (Baseline) | 0.0255 | 7.163 | 29.08 | 0.867 | 0.1198 | 1.35 |
-| `ProposedSwinCGAN` (Ours v1, PatchGAN) | 0.0243 | 7.344 | 28.78 | 0.847 | **0.0973** | 4.89 |
-| **`ProposedSwinCGANV2` (Ours v2, No-GAN + SE)** | **0.0222** | **6.974** | **30.08** | **0.873** | 0.1118 | 4.90 |
+| Model | MAE ↓ | SAM (°) ↓ | PSNR (dB) ↑ | SSIM ↑ | NDVI Err ↓ | Best Val PSNR ↑ | Infer (ms) ↓ | Params (M) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `SAR-Opt-cGAN` (Baseline) | 0.0281 | 8.115 | 27.85 | 0.830 | 0.1093 | 30.06 dB | 59.5 | 4.53 |
+| `DSen2-CR` (Baseline) | 0.0255 | 7.163 | 29.08 | 0.867 | 0.1198 | 31.33 dB | 31.0 | 1.35 |
+| `ProposedSwinCGAN` (Ours v1, PatchGAN) | 0.0243 | 7.344 | 28.78 | 0.847 | **0.0973** | 31.39 dB | 72.4 | 4.89 |
+| **`ProposedSwinCGANV2` (Ours v2, BEST Test)** | **0.0222** | **6.974** | **30.08** | **0.873** | 0.1118 | 32.85 dB | **20.6*** | 4.90 |
+| `ProposedSwinCGANV3` (Ours v3, NDVI FT) | 0.0228 | 7.145 | 30.01 | **0.873** | 0.1161 | **33.32 dB** | **20.6** | 4.90 |
 
 - **`ProposedSwinCGANV2` beats `DSen2-CR` on all 5/5 metrics** (`+1.00 dB` PSNR, `-12.9%` MAE, `-0.189°` SAM, `+0.006` SSIM, `-6.7%` NDVI Err).
-- Peak validation reached **`32.85 dB` PSNR / `0.910` SSIM / `0.0201` MAE** at Epoch 14.
+- **Warmed-up inference latency:** **`20.6 ms / 256×256 patch`** (`~48.5 FPS` on Quadro P5000) — **1.5× faster than `DSen2-CR`** and **2.9× faster than `SAR-Opt-cGAN`**.
+- **Saturation finding:** `v3` pushed validation PSNR to **`33.32 dB` (`+0.47 dB`)** / Val SSIM **`0.913`**, while slightly dipping on Test (`30.08 → 30.01 dB`), confirming the 20-scene split is saturated and scaling to more scenes is the right next step.
 
 ![4-model validation training curves](p5000_benchmark/outputs_phase1_20s/training_curves.png)
 

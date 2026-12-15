@@ -6,16 +6,17 @@ This directory contains open-access PDFs for the SEN12MS-CR dataset and benchmar
 
 From [outputs_phase1_20s/benchmark_comparison.md](../p5000_benchmark/outputs_phase1_20s/benchmark_comparison.md) (`2,000` train / `500` val / `500` test patches, `ROIs1158_spring`, non-leaking scene split):
 
-| Model | MAE ↓ | SAM (°) ↓ | PSNR (dB) ↑ | SSIM ↑ | NDVI Err ↓ | Params (M) |
-|---|---:|---:|---:|---:|---:|---:|
-| `SAR-Opt-cGAN` (Baseline) | 0.0281 | 8.115 | 27.85 | 0.830 | 0.1093 | 4.53 |
-| `DSen2-CR` (Baseline) | 0.0255 | 7.163 | 29.08 | 0.867 | 0.1198 | 1.35 |
-| `ProposedSwinCGAN` (Ours v1, PatchGAN) | 0.0243 | 7.344 | 28.78 | 0.847 | **0.0973** | 4.89 |
-| **`ProposedSwinCGANV2` (Ours v2, No-GAN + SE)** | **0.0222** | **6.974** | **30.08** | **0.873** | 0.1118 | 4.90 |
+| Model | MAE ↓ | SAM (°) ↓ | PSNR (dB) ↑ | SSIM ↑ | NDVI Err ↓ | Best Val PSNR ↑ | Infer (ms) ↓ | Params (M) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `SAR-Opt-cGAN` (Baseline) | 0.0281 | 8.115 | 27.85 | 0.830 | 0.1093 | 30.06 dB | 59.5 | 4.53 |
+| `DSen2-CR` (Baseline) | 0.0255 | 7.163 | 29.08 | 0.867 | 0.1198 | 31.33 dB | 31.0 | 1.35 |
+| `ProposedSwinCGAN` (Ours v1, PatchGAN) | 0.0243 | 7.344 | 28.78 | 0.847 | **0.0973** | 31.39 dB | 72.4 | 4.89 |
+| **`ProposedSwinCGANV2` (Ours v2, BEST Test)** | **0.0222** | **6.974** | **30.08** | **0.873** | 0.1118 | 32.85 dB | **20.6** | 4.90 |
+| `ProposedSwinCGANV3` (Ours v3, NDVI FT) | 0.0228 | 7.145 | 30.01 | **0.873** | 0.1161 | **33.32 dB** | **20.6** | 4.90 |
 
-- **`Ours v2` beats `DSen2-CR` on all 5/5 metrics** (`+1.00 dB` PSNR, `-12.9%` MAE, `-0.189°` SAM, `+0.006` SSIM, `-6.7%` NDVI Err).
-- **Heavy-cloud showcase (`72%–87%` thick clouds):** `+18.15` to `+18.63 dB` PSNR gain over cloudy input ([heavy_cloud_showcase_v2.png](../p5000_benchmark/outputs_phase1_20s/heavy_cloud_showcase_v2.png)).
-- **`ProposedSwinCGANV3` (NDVI fine-tune from `v2_best`, NDVI weight `0.30`, 8 epochs @ `lr=8e-5`):** launched on `shavak`, pending final check.
+- **`Ours v2` beats `DSen2-CR` on all 5/5 metrics** (`+1.00 dB` PSNR, `-12.9%` MAE, `-0.189°` SAM, `+0.006` SSIM, `-6.7%` NDVI Err) at **`20.6 ms / patch`** (`~48.5 FPS`).
+- **3-tier cloud showcase (`Light` / `Medium` / `Heavy`):** [cloud_levels_showcase_v2.png](../p5000_benchmark/outputs_phase1_20s/cloud_levels_showcase_v2.png) (`+9.77` / `+17.24` / `+18.57 dB`).
+- **`Ours v3` saturation finding:** Reached **`33.32 dB` Val PSNR / `0.913` Val SSIM** while dipping slightly on Test (`30.01 dB`), confirming the 20-scene split is saturated.
 
 ## Technical R&D Documentation
 

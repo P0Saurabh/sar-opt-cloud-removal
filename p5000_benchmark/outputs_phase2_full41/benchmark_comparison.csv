@@ -1,0 +1,15 @@
+Method,MAE,SAM,PSNR,SSIM,NDVI_Err,Params_M,Peak_VRAM_GB,Infer_ms,Scope
+"McGAN (Enomoto et al., 2017)",0.048,15.676,25.14,0.744,-,-,-,-,Published (Full)
+"SAR-Opt-cGAN (Grohnfeldt et al., 2018)",0.043,15.494,25.59,0.764,-,-,-,-,Published (Full)
+"SAR2OPT (Bermudez et al., 2018)",0.042,14.788,25.87,0.793,-,-,-,-,Published (Full)
+"SpA GAN (Pan, 2020)",0.045,18.085,24.78,0.754,-,-,-,-,Published (Full)
+"Simulation-Fusion GAN (Gao et al., 2020)",0.045,16.633,24.73,0.701,-,-,-,-,Published (Full)
+"DSen2-CR (Meraner et al., 2020)",0.031,9.472,27.76,0.874,-,-,-,-,Published (Full)
+"GLF-CR (Xu et al., 2022)",0.028,8.981,28.64,0.885,-,-,-,-,Published (Full)
+"UnCRtainTS L2 (Ebel et al., 2023)",0.027,8.32,28.9,0.88,-,-,-,-,Published (Full)
+"ACA-Net (Huang et al., 2024)",0.025,7.77,29.78,0.896,-,-,-,-,Published (Full)
+"DiffCR (Zou et al., 2024)",0.019,5.821,31.77,0.902,-,-,-,-,Published (Full)
+"EMRDM (Liu et al., 2025)",0.018,5.267,32.14,0.924,-,-,-,-,Published (Full)
+"ECRformer-Light (Zhang et al., 2026)",0.018,5.026,32.75,0.92,-,-,-,-,Published (Full)
+"ECRformer (Zhang et al., 2026)",0.016,4.693,33.37,0.932,-,-,-,-,Published (Full)
+Ours v2: Improved Hybrid Swin-SE + Uncertainty (No-GAN),0.035129064282877966,10.384495752923032,27.16413158051511,0.8238007977921912,0.12386272316600414,4.898124,13.463913917541504,20.675182342529297,"P5000 (ROIs1158_spring, 1500 test patches)"

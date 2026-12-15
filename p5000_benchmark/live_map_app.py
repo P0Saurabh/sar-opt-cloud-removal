@@ -330,8 +330,9 @@ HTML_PAGE = """<!DOCTYPE html>
             <div class="compare-divider" id="compareDiv"></div>
             <div class="compare-handle" id="compareHandle">&#8596;</div>
             <span class="compare-tag tag-left">CLOUDY S2</span>
-            <span class="compare-tag tag-right">CLOUD-FREE AI</span>
+            <span class="compare-tag tag-right" id="previewLabel">RECONSTRUCTION</span>
           </div>
+          <label><input id="enhancePreview" type="checkbox"> Enhance RGB contrast and detail</label>
           <div class="result-actions">
             <a id="downloadTif" class="btn-sec" href="#" download>Download 13-Band GeoTIFF</a>
           </div>
@@ -541,7 +542,14 @@ HTML_PAGE = """<!DOCTYPE html>
             `<div class="t-item">S2 Cloud Cover<b>${Number(data.cloud_pct).toFixed(1)}%</b></div>` +
             `<div class="t-item">Time Gap (Δt)<b>${data.time_gap_hours.toFixed(1)} hrs</b></div>`;
           document.getElementById('imgBefore').src = 'data:image/png;base64,' + data.cloudy_b64;
-          document.getElementById('imgAfter').src = 'data:image/png;base64,' + data.pred_b64;
+          const enhance = document.getElementById('enhancePreview');
+          const original = data.pred_b64;
+          const enhanced = data.enhanced_b64;
+          enhance.onchange = () => {
+            document.getElementById('imgAfter').src = 'data:image/png;base64,' + (enhance.checked ? enhanced : original);
+            document.getElementById('previewLabel').textContent = enhance.checked ? 'ENHANCED RGB' : 'RECONSTRUCTION';
+          };
+          enhance.onchange();
           document.getElementById('stripImg').src = 'data:image/png;base64,' + data.image_b64;
           document.getElementById('downloadTif').href = '/api/download?file=' + encodeURIComponent(data.tif_name);
           results.style.display = 'block';
@@ -687,6 +695,8 @@ class MapAppHandler(BaseHTTPRequestHandler):
 
             with open(png_path, "rb") as f:
                 img_b64 = base64.b64encode(f.read()).decode("ascii")
+            enhanced_path = OUT_DIR / f"live_{resolved_name}_enhanced.png"
+            enhanced_b64 = base64.b64encode(enhanced_path.read_bytes()).decode("ascii")
 
             self._send_json(
                 200,
@@ -698,6 +708,7 @@ class MapAppHandler(BaseHTTPRequestHandler):
                     "tif_name": os.path.basename(tif_path),
                     "cloudy_b64": _arr_to_png_b64(aligned["s2_cloudy"]),
                     "pred_b64": _arr_to_png_b64(pred),
+                    "enhanced_b64": enhanced_b64,
                     "image_b64": img_b64,
                 },
             )

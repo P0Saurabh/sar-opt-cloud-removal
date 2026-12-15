@@ -96,13 +96,20 @@ class TransformerBottleneck(nn.Module):
             nn.Dropout(dropout),
         )
         self.pos_scale = nn.Parameter(torch.tensor(float(pos_scale_init)))
+        self.pool_context = False
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         b, c, h, w = x.shape
         tokens = x.flatten(2).transpose(1, 2)  # (B, H*W, C)
         pos = _build_2d_sincos_pos_embed(h, w, c, x.device, tokens.dtype)
         n1 = self.norm1(tokens + self.pos_scale * pos)
-        attn_out, _ = self.attn(n1, n1, n1, need_weights=False)
+        context = n1
+        if self.pool_context:
+            # Preserve every query location. Share keys and values over 2x2 cells.
+            grid = n1.transpose(1, 2).reshape(b, c, h, w)
+            pooled = F.avg_pool2d(grid, 2, ceil_mode=True, count_include_pad=False)
+            context = pooled.flatten(2).transpose(1, 2)
+        attn_out, _ = self.attn(n1, context, context, need_weights=False)
         tokens = tokens + attn_out
         tokens = tokens + self.mlp(self.norm2(tokens))
         return tokens.transpose(1, 2).view(b, c, h, w)
@@ -455,20 +462,75 @@ class ProposedSwinCGANV2(nn.Module):
         o3, r3 = self.opt3(self.pool(o2)), self.sar3(self.pool(r2))
         f3 = self.fuse3(o3, r3)
 
-        b = self.bottleneck_in(self.pool(f3))
-        b = self.tx2(self.tx1(b))
-
-        d3 = self.dec3(torch.cat([self.up3(b), f3], dim=1))
-        d2 = self.dec2(torch.cat([self.up2(d3), f2], dim=1))
-        d1 = self.dec1(torch.cat([self.up1(d2), f1], dim=1))
-
+        d1 = self._decode(f1, f2, f3)
         raw = s2_cloudy + self.head_res(d1)
         pred = raw + (torch.clamp(raw, 0.0, 1.0) - raw).detach()
         uncertainty = self.head_unc(d1)
         return pred, uncertainty
 
+    def _decode(self, f1, f2, f3):
+        b = self.bottleneck_in(self.pool(f3))
+        b = self.tx2(self.tx1(b))
+        d3 = self.dec3(torch.cat([self.up3(b), f3], dim=1))
+        d2 = self.dec2(torch.cat([self.up2(d3), f2], dim=1))
+        return self.dec1(torch.cat([self.up1(d2), f1], dim=1))
+
+
+class CloudGatedV4(ProposedSwinCGANV2):
+    """Learn correction strength from optical input and filter SAR detail locally."""
+
+    def __init__(self, base_ch: int = 48):
+        super().__init__(base_ch=base_ch)
+        self.detail_gate = nn.Sequential(
+            nn.Conv2d(4, 12, 3, padding=1), nn.SiLU(),
+            nn.Conv2d(12, 2, 1), nn.Sigmoid(),
+        )
+        self.change_logits = nn.Sequential(
+            nn.Conv2d(base_ch + 13, 16, 1), nn.SiLU(),
+            nn.Conv2d(16, 1, 3, padding=1),
+        )
+
+    def forward(self, s2_cloudy, s1, *, return_logits=False):
+        local = F.avg_pool2d(s1, 3, stride=1, padding=1, count_include_pad=False)
+        detail = s1 - local
+        retain = self.detail_gate(torch.cat([local, detail.abs()], dim=1))
+        radar = local + retain * detail
+
+        optical = self.opt1(s2_cloudy)
+        logits = self.change_logits(torch.cat([optical, s2_cloudy], dim=1))
+        change = logits.sigmoid()
+        # Keep a correction path open even for missed clouds and dark shadows.
+        strength = 0.1 + 0.9 * change
+        r1 = self.sar1(radar)
+        f1 = self.fuse1(optical, r1 * strength)
+        o2, r2 = self.opt2(self.pool(optical)), self.sar2(self.pool(r1))
+        strength2 = F.avg_pool2d(strength, 2)
+        f2 = self.fuse2(o2, r2 * strength2)
+        o3, r3 = self.opt3(self.pool(o2)), self.sar3(self.pool(r2))
+        f3 = self.fuse3(o3, r3 * F.avg_pool2d(strength2, 2))
+        features = self._decode(f1, f2, f3)
+        raw = s2_cloudy + strength * self.head_res(features)
+        pred = raw + (raw.clamp(0, 1) - raw).detach()
+        error = self.head_unc(features)
+        if return_logits:
+            return pred, error, logits
+        return pred, error
+
+
+class CloudGatedV5(CloudGatedV4):
+    """V4 with reduced spatial context in both global attention blocks."""
+
+    def __init__(self, base_ch: int = 48):
+        super().__init__(base_ch=base_ch)
+        self.tx1.pool_context = True
+        self.tx2.pool_context = True
+
 
 def build_model(name: str, base_ch: int = 48) -> nn.Module:
+    if name == "cloud_gated_v5":
+        return CloudGatedV5(base_ch=base_ch)
+    if name == "cloud_gated_v4":
+        return CloudGatedV4(base_ch=base_ch)
     if name == "optical_unet":
         return OpticalUNet(base_ch=base_ch)
     if name == "sar_opt_unet":

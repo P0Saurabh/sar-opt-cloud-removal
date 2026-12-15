@@ -1,5 +1,7 @@
 # Literature Synthesis & Benchmark Gap Analysis (SEN12MS-CR)
 
+Treat the numerical matrix below as a legacy bibliography aid. Verify each row against its primary paper or the dataset authors’ benchmark page before citation. Published rows and the local spring experiments use different evaluation settings. See the [dataset authors’ benchmark page](https://patricktum.github.io/cloud_removal/sen12mscr/) and [local evidence ledger](../docs/experiments.md).
+
 This document synthesizes the 13 benchmarked cloud-removal methods on **SEN12MS-CR** (Ebel et al., 2020) and identifies the key technical gaps addressed by our multimodal cloud-removal framework.
 
 ---

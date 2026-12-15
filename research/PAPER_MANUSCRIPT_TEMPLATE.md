@@ -1,4 +1,4 @@
-# Hybrid Cross-Modal Attention and Transformer cGAN with Uncertainty Quantification for Multimodal Cloud Removal in Optical & ISRO LISS-IV Satellite Imagery
+# SAR-Assisted Multispectral Cloud Removal on SEN12MS-CR
 
 **Authors:** `[Author 1]`, `[Author 2]`, `[Author 3]`  
 **Target Venues:** IEEE Transactions on Geoscience and Remote Sensing (TGRS) / ISPRS Journal of Photogrammetry and Remote Sensing / CVPR EarthVision  
@@ -6,9 +6,10 @@
 ---
 
 ## Abstract
-Persistent cloud cover severely degrades optical Earth Observation (EO) telemetry, limiting continuous monitoring of agriculture, forestry, and disaster zones—particularly for high-resolution sensors such as ISRO's ResourceSat LISS-IV (`5.8 m` spatial resolution). Under optically thick clouds, spatial or temporal optical-only interpolation is fundamentally ill-posed because zero surface reflectance reaches the sensor. In this paper, we propose **Swin-cGAN-Unc (`ProposedSwinCGAN`)**, a single-pass, memory-efficient multimodal generative framework that fuses cloud-penetrating Sentinel-1 Synthetic Aperture Radar (SAR, VV/VH) with cloudy multi-spectral optical observations. Unlike early conditional GANs that concatenate raw SAR and optical bands at the input layer—causing SAR speckle to corrupt clear-sky pixels—our architecture employs **dual-stream GroupNorm residual encoders**, **multi-scale spatially-adaptive Cross-Modal Attention Fusion gates**, and a **Multi-Head Transformer Bottleneck** at $1/8$ spatial resolution to propagate global illumination and land-cover context across large cloud occlusions. Furthermore, to guarantee radiometric integrity and operational trust, we combine a conditional **PatchGAN discriminator** with a **domain-specific composite loss** ($\mathcal{L}_{\text{L1}}$, Spectral Angle Mapper $\mathcal{L}_{\text{SAM}}$, and vegetation index $\mathcal{L}_{\text{NDVI}}$) and a **per-pixel Aleatoric Uncertainty Head** that flags low-confidence reconstructions for EO operators. Evaluated under a strict **scene-level split** (zero spatial patch leakage) on the SEN12MS-CR (`ROIs1158_spring`, 20 scenes: `2,000` train / `500` val / `500` test patches) benchmark on an NVIDIA Quadro P5000 (`14 GB` VRAM cap), our improved deterministic hybrid model (**`ProposedSwinCGANV2`**) achieves **`30.08 dB` PSNR**, **`0.873` SSIM**, **`6.974°` SAM**, **`0.0222` MAE**, and **`0.1118` NDVI error**—outperforming same-split `DSen2-CR` on **all 5/5 metrics** (`+1.00 dB` PSNR, `-12.9%` MAE, `-0.189°` SAM, `+0.006` SSIM, `-6.7%` NDVI) and gaining **`+18.15` to `+18.63 dB`** PSNR on heavily clouded (`72%–87%`) patches while enabling direct 3-band transfer learning to `5.8 m` ISRO LISS-IV imagery.
 
-**Index Terms:** Cloud removal, SAR-optical data fusion, Conditional GAN, Transformer, Uncertainty quantification, SEN12MS-CR, ResourceSat LISS-IV, Remote sensing.
+We study reconstruction of 13-band Sentinel-2 images from cloudy optical observations and Sentinel-1 radar. The system uses separate radar and optical encoders, gated fusion at three scales, and a transformer bottleneck. Its error head estimates mean absolute reconstruction error across bands. On a historical spring test set of 500 patches drawn from one held-out scene, V2 achieved 30.08 dB PSNR, 0.873 SSIM, and 6.974 degrees SAM. The locally implemented compact DSen2-CR achieved 29.08 dB PSNR on the same patches. A separate historical scale-up yielded 27.16 dB across three held-out scenes. V5 adds learned radar detail filtering, a weakly supervised correction map and pooled attention context. The balanced 41-scene V5 GPU run started, with final results pending. Transfer to LISS-IV remains a proposed experiment.
+
+**Index terms.** Cloud removal, SAR-optical fusion, multispectral reconstruction, transformer, SEN12MS-CR.
 
 ---
 
@@ -51,7 +52,9 @@ Recent methods have pushed accuracy further on SEN12MS-CR: `ACA-Net` (Hou et al.
 
 ---
 
-## III. Methodology: Proposed `ProposedSwinCGAN`
+## III. Methodology and V1 design history
+
+The original V1 components are described below. V2 removes the adversarial term. The [current architecture guide](../docs/architecture.md) describes the V5 pipeline and loss functions.
 
 ![ProposedSwinCGAN Architecture](proposed_swin_cgan_architecture.jpg)
 *Fig. 1. End-to-end architecture of `ProposedSwinCGAN`, illustrating dual-stream SAR-optical encoding, multi-scale cross-modal attention gating, global Transformer bottleneck, residual optical skip, aleatoric uncertainty estimation, and conditional PatchGAN supervision.*
@@ -169,9 +172,13 @@ We evaluate all 13 spectral bands on `[0, 1]` reflectance using:
 | `DSen2-CR` | 1.35 | 6.21 | 31.0 |
 | `SAR-Opt-cGAN` | 4.53 | 8.38 | 59.5 |
 | `ProposedSwinCGAN` (v1) | 4.89 | 5.42 | 72.4 |
-| **`ProposedSwinCGANV2 / V3` (Ours)** | **4.90** | **13.46** | **20.6** (`~48.5 FPS`, warmed up) |
+| V2, historical 20-scene protocol | 4.90 | 13.46 | 2,004.2 recorded in the CSV |
+| V3, historical 20-scene protocol | 4.90 | 13.46 | 20.6 warmed up |
 
 ---
+
+### Scale-Up Observation (Full 41-Scene `ROIs1158_spring` Split)
+Scaling `ProposedSwinCGANV2` to all `41` spring scenes (`6,000` train / `1,500` val / `1,500` test patches, `12` epochs, `batch_size = 8`, `lr = 3e-4`, saved under `p5000_benchmark/outputs_phase2_full41/`) yields `27.16 dB` Test PSNR (`29.33 dB` Best Val PSNR at Epoch 6, `0.851` Best Val SSIM at Epoch 10), `0.824` Test SSIM, `10.384°` SAM, `0.0351` MAE, and `0.1239` NDVI error at `20.7 ms / patch` (`13.46 GB` peak VRAM). Because this split evaluates `3×` more held-out test patches across a broader scene distribution, it is reported separately from Table I. Controlled GPU ablations comparing `v2` against the experimental change-gated `v4` (`cloud_gated_v4`) and pooled-attention `v5` (`cloud_gated_v5`) architectures on balanced per-scene splits (`split_manifest.json`) are prepared for execution.
 
 ### Qualitative Visualizations
 - **Fig. 2:** Heavy-cloud 4-patch showcase ([heavy_cloud_showcase_v2.png](../p5000_benchmark/outputs_phase1_20s/heavy_cloud_showcase_v2.png)) showing `72%–87%` solid white cloud patches reconstructed from Sentinel-1 VV radar (`+18.15` to `+18.63 dB` PSNR gain) with normalized per-pixel uncertainty maps (`max = 0.116–0.148`).
@@ -180,6 +187,8 @@ We evaluate all 13 spectral bands on `[0, 1]` reflectance using:
 ---
 
 ## VII. Conclusion & Future Work
+
+The historical test results support a same-split comparison on the recorded patches. Use the [evidence ledger](../docs/experiments.md) to verify the scope of any broader claim and record the balanced V2/V5 results when available.
 We presented **`ProposedSwinCGAN`**, a memory-bounded, single-pass multimodal cloud-removal framework tailored for operational Earth Observation and ISRO ResourceSat LISS-IV imagery. By combining dual-stream SAR-optical encoders, spatially-adaptive cross-modal attention gates, a global Transformer bottleneck, spectral/NDVI-preserving losses, and per-pixel aleatoric uncertainty estimation, our framework bridges the gap between high-accuracy research models and real-time 12 GB VRAM operator deployment. Future work will complete fine-tuning on paired `5.8 m` LISS-IV + Sentinel-1 scenes from the ISRO Bhuvan geoportal and integrate the ONNX-exported model into the interactive operator dashboard.
 
 ---

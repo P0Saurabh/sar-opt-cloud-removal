@@ -140,11 +140,13 @@ class SEN12MSCRTorchDataset(Dataset):
         has_real_cloudy: bool = True,
         crop_size: Optional[int] = None,
         is_train: bool = True,
+        augment: bool = False,
     ):
         self.samples = samples
         self.has_real_cloudy = has_real_cloudy
         self.crop_size = crop_size
         self.is_train = is_train
+        self.augment = augment and is_train
 
     def __len__(self) -> int:
         return len(self.samples)
@@ -174,6 +176,14 @@ class SEN12MSCRTorchDataset(Dataset):
             s2_clear = s2_clear[:, top : top + self.crop_size, left : left + self.crop_size]
             s2_cloudy = s2_cloudy[:, top : top + self.crop_size, left : left + self.crop_size]
 
+        if self.augment:
+            # The same spatial transform must apply to all sensors and the target.
+            axes = tuple(axis for axis in (1, 2) if np.random.randint(2))
+            if axes:
+                s1 = np.flip(s1, axes).copy()
+                s2_cloudy = np.flip(s2_cloudy, axes).copy()
+                s2_clear = np.flip(s2_clear, axes).copy()
+
         return {
             "s1": torch.from_numpy(s1),
             "s2_cloudy": torch.from_numpy(s2_cloudy),
@@ -181,6 +191,27 @@ class SEN12MSCRTorchDataset(Dataset):
             "scene_id": item["scene_id"],
             "patch_id": item["patch_id"],
         }
+
+
+def _balanced_subset(samples, limit, rng):
+    """Draw without replacement, taking one random patch per scene per round."""
+    if limit >= len(samples):
+        return samples
+    groups = {}
+    for item in samples:
+        groups.setdefault(item["scene_id"], []).append(item)
+    active = list(groups.values())
+    for group in active:
+        rng.shuffle(group)
+    selected = []
+    while active and len(selected) < limit:
+        rng.shuffle(active)
+        for group in active:
+            selected.append(group.pop())
+            if len(selected) == limit:
+                break
+        active = [group for group in active if group]
+    return selected
 
 
 def build_scene_splits(
@@ -208,24 +239,27 @@ def build_scene_splits(
     rng.shuffle(scene_ids)
 
     n = len(scene_ids)
-    n_test = max(1, int(round(n * test_ratio))) if n >= 3 else 1
-    n_val = max(1, int(round(n * val_ratio))) if n >= 3 else 0
+    if n < 3:
+        raise ValueError("At least three matched scenes are required for independent splits.")
+    n_test = max(1, int(round(n * test_ratio)))
+    n_val = max(1, int(round(n * val_ratio)))
     if n_test + n_val >= n:
-        n_val = max(0, n - n_test - 1)
+        raise ValueError("Split ratios leave no training scenes.")
 
     test_scenes = set(scene_ids[:n_test])
     val_scenes = set(scene_ids[n_test : n_test + n_val])
     train_scenes = set(scene_ids[n_test + n_val :])
-    if not train_scenes:
-        train_scenes = test_scenes
 
     train_s = [s for s in all_samples if s["scene_id"] in train_scenes]
-    val_s = [s for s in all_samples if s["scene_id"] in val_scenes] or train_s[: max(1, len(train_s) // 5)]
+    val_s = [s for s in all_samples if s["scene_id"] in val_scenes]
     test_s = [s for s in all_samples if s["scene_id"] in test_scenes]
 
     if max_patches_per_split is not None:
-        train_s = train_s[:max_patches_per_split]
-        val_s = val_s[: max(1, max_patches_per_split // 4)]
-        test_s = test_s[: max(1, max_patches_per_split // 4)]
+        if max_patches_per_split < 1:
+            raise ValueError("Patch limit must be positive.")
+        eval_limit = max(1, max_patches_per_split // 4)
+        train_s = _balanced_subset(train_s, max_patches_per_split, rng)
+        val_s = _balanced_subset(val_s, eval_limit, rng)
+        test_s = _balanced_subset(test_s, eval_limit, rng)
 
     return train_s, val_s, test_s, has_real_cloudy

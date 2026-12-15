@@ -1,5 +1,7 @@
 # Cloud Taxonomy, Loss Function Theory & Failure-Mode Analysis
 
+The taxonomy describes expected signatures and model behavior. V4/V5 use a weak correction-strength target derived from paired image differences. Exact preservation of clear pixels and calibrated uncertainty require additional validation. See the [implemented objectives](../docs/architecture.md#6-loss-functions--exact-weighting-run_benchmarkpy).
+
 This document provides the deeper physical, spectral, and mathematical analysis behind our multimodal cloud-removal framework for **SEN12MS-CR** and **ISRO ResourceSat LISS-IV**.
 
 ---

@@ -13,6 +13,7 @@ import argparse
 import csv
 import json
 import os
+import shutil
 import time
 from typing import Dict, List
 
@@ -86,20 +87,37 @@ def _save_visual_sample(
 
 
 @torch.no_grad()
-def evaluate_loader(model: nn.Module, loader: DataLoader, device: torch.device) -> Dict[str, float]:
+def evaluate_loader(model: nn.Module, loader: DataLoader, device: torch.device, scene_path=None) -> Dict[str, float]:
     model.eval()
     totals = {"MAE": 0.0, "SAM": 0.0, "PSNR": 0.0, "SSIM": 0.0, "NDVI_Err": 0.0}
-    n_batches = 0
+    n_samples = 0
+    per_scene = {}
     for batch in loader:
         s1 = batch["s1"].to(device, non_blocking=True)
         s2_cloudy = batch["s2_cloudy"].to(device, non_blocking=True)
         s2_clear = batch["s2_clear"].to(device, non_blocking=True)
         pred, _ = model(s2_cloudy, s1)
-        m = evaluate_batch(pred, s2_clear)
-        for k in totals:
-            totals[k] += m[k]
-        n_batches += 1
-    return {k: v / max(1, n_batches) for k, v in totals.items()}
+        if scene_path is None:
+            metrics = evaluate_batch(pred, s2_clear)
+            for key in totals:
+                totals[key] += metrics[key] * len(pred)
+            n_samples += len(pred)
+            continue
+        for scene, output, target in zip(batch["scene_id"], pred.split(1), s2_clear.split(1)):
+            metrics = evaluate_batch(output, target)
+            rows = per_scene.setdefault(scene, [])
+            rows.append(metrics)
+            for key in totals:
+                totals[key] += metrics[key]
+            n_samples += 1
+    if scene_path:
+        with open(scene_path, "w", newline="", encoding="utf-8") as file:
+            writer = csv.DictWriter(file, fieldnames=["scene_id", "patches", *totals])
+            writer.writeheader()
+            for scene, rows in sorted(per_scene.items()):
+                means = {key: np.mean([row[key] for row in rows]) for key in totals}
+                writer.writerow({"scene_id": scene, "patches": len(rows), **means})
+    return {key: value / n_samples for key, value in totals.items()}
 
 
 def train_and_eval_model(
@@ -113,11 +131,13 @@ def train_and_eval_model(
     base_ch: int,
     out_dir: str,
     resume: bool = True,
+    edge_weight: float = 0.0,
 ) -> Dict[str, float]:
     print(f"\n=== Training {model_name} on {device} (epochs={epochs}, base_ch={base_ch}) ===")
     model = build_model(model_name, base_ch=base_ch).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
-    use_v2_loss = model_name in {"proposed_swin_cgan_v2", "proposed_swin_cgan_v3"}
+    use_gate = model_name in {"cloud_gated_v4", "cloud_gated_v5"}
+    use_v2_loss = use_gate or model_name in {"proposed_swin_cgan_v2", "proposed_swin_cgan_v3"}
     ndvi_weight = 0.30 if model_name == "proposed_swin_cgan_v3" else 0.15
     if use_v2_loss:
         warmup_epochs = 1
@@ -196,7 +216,10 @@ def train_and_eval_model(
 
             optimizer.zero_grad(set_to_none=True)
             with torch.amp.autocast("cuda", enabled=use_amp):
-                pred, unc = model(s2_cloudy, s1)
+                if use_gate:
+                    pred, unc, logits = model(s2_cloudy, s1, return_logits=True)
+                else:
+                    pred, unc = model(s2_cloudy, s1)
             if use_v2_loss:
                 # Compute restoration losses in FP32 to prevent FP16 underflow/NaN in sqrt, acos(SAM), and SSIM
                 with torch.amp.autocast("cuda", enabled=False):
@@ -213,6 +236,12 @@ def train_and_eval_model(
                     ndvi = compute_ndvi_error(pred_f, tgt_f) * ndvi_weight
                     ssim_loss = (1.0 - compute_ssim(pred_f, tgt_f)) * 0.25
                     loss = charb + sam_loss + ndvi + ssim_loss
+                    if use_gate:
+                        # Weak change supervision, including shadows and acquisition differences.
+                        # The clear reference is used only to compute the training loss.
+                        delta = (s2_cloudy.float() - tgt_f).abs().mean(dim=1, keepdim=True)
+                        change = (delta / 0.15).clamp(0, 1)
+                        loss = loss + 0.05 * F.binary_cross_entropy_with_logits(logits.float(), change)
                     if unc is not None:
                         err_map = torch.mean(torch.abs(pred_f.detach() - tgt_f), dim=1, keepdim=True)
                         loss = loss + 0.02 * F.l1_loss(unc.float(), err_map)
@@ -230,6 +259,13 @@ def train_and_eval_model(
                     if gan_active:
                         d_fake = disc(s2_cloudy, s1, pred)
                         loss = loss + 0.01 * bce(d_fake, torch.ones_like(d_fake))
+
+            if edge_weight:
+                # Match spatial changes in all bands, including the direction of edges.
+                residual = pred.float() - s2_clear.float()
+                horizontal = residual.diff(dim=-1).abs().mean()
+                vertical = residual.diff(dim=-2).abs().mean()
+                loss = loss + edge_weight * (horizontal + vertical) / 2
 
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)
@@ -313,7 +349,8 @@ def train_and_eval_model(
     params_m = sum(p.numel() for p in model.parameters()) / 1e6
 
     model.load_state_dict(torch.load(ckpt_path, map_location=device))
-    test_metrics = evaluate_loader(model, test_loader, device)
+    scene_path = os.path.join(out_dir, f"{model_name}_test_scenes.csv")
+    test_metrics = evaluate_loader(model, test_loader, device, scene_path)
 
     # Save 1 visual comparison sample & measure per-patch inference latency
     model.eval()
@@ -386,7 +423,8 @@ def write_comparison_reports(our_results: List[Dict], out_dir: str) -> None:
             writer.writerow({k: r.get(k, "-") for k in fieldnames})
 
     lines = [
-        "# SEN12MS-CR Benchmark Comparison (P5000 Small-Data Run vs Published Models)\n",
+        "# SEN12MS-CR benchmark\n",
+        "Compare local runs on the same split. Published rows use separate protocols.\n",
         "| Method | MAE (down) | SAM (down) | PSNR (up) | SSIM (up) | NDVI Err | Params (M) | Peak VRAM (GB) | Infer (ms) | Scope |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
@@ -422,7 +460,30 @@ def main():
     parser.add_argument("--no-resume", action="store_true", help="Start fresh instead of resuming from *_last.pt checkpoints")
     parser.add_argument("--synthetic-cloud", action="store_true", help="Fallback if s2_cloudy is not yet extracted")
     parser.add_argument("--out-dir", type=str, default="outputs")
+    parser.add_argument("--workers", type=int, default=2 if os.name == "nt" else 4)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--augment", action="store_true", help="Flip aligned training triplets together")
+    parser.add_argument("--edge-weight", type=float, default=0.0, help="Weight for 13-band gradient matching")
+    parser.add_argument("--check-hardware", action="store_true", help="Report CPU, CUDA and dataset disk availability and exit")
     args = parser.parse_args()
+    if not np.isfinite(args.edge_weight) or args.edge_weight < 0:
+        parser.error("--edge-weight must be finite and nonnegative")
+
+    if args.check_hardware:
+        print(f"Logical CPUs: {os.cpu_count()} | PyTorch: {torch.__version__} | CUDA build: {torch.version.cuda}")
+        print(f"Dataset disk free: {shutil.disk_usage(args.data_dir).free / 2**30:.1f} GiB")
+        if not torch.cuda.is_available():
+            print("CUDA unavailable in this Python environment.")
+            return
+        for index in range(torch.cuda.device_count()):
+            free, total = torch.cuda.mem_get_info(index)
+            print(f"GPU {index}: {torch.cuda.get_device_name(index)} | {free / 2**30:.2f} of {total / 2**30:.2f} GiB free")
+            # A real operation catches builds without kernels for the installed GPU.
+            probe = torch.ones((32, 32), device=f"cuda:{index}")
+            if (probe @ probe).mean().item() != 32:
+                raise RuntimeError(f"GPU {index} failed the CUDA matrix test")
+            print("CUDA matrix test passed.")
+        return
 
     os.makedirs(args.out_dir, exist_ok=True)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -441,23 +502,53 @@ def main():
         max_scenes=args.max_scenes,
         max_patches_per_split=args.max_patches,
         allow_synthetic_cloudy=args.synthetic_cloud,
+        seed=args.seed,
     )
     print(
         f"Loaded splits -> train: {len(train_s)}, val: {len(val_s)}, test: {len(test_s)} | "
         f"real_cloudy={has_real_cloudy}"
     )
 
-    train_ds = SEN12MSCRTorchDataset(train_s, has_real_cloudy=has_real_cloudy, crop_size=args.crop_size, is_train=True)
+    train_ds = SEN12MSCRTorchDataset(train_s, has_real_cloudy=has_real_cloudy, crop_size=args.crop_size,
+                                     is_train=True, augment=args.augment)
     val_ds = SEN12MSCRTorchDataset(val_s, has_real_cloudy=has_real_cloudy, crop_size=args.crop_size, is_train=False)
     test_ds = SEN12MSCRTorchDataset(test_s, has_real_cloudy=has_real_cloudy, crop_size=args.crop_size, is_train=False)
 
-    num_workers = 2 if os.name == "nt" else 4
-    train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=num_workers, pin_memory=True)
-    val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=num_workers, pin_memory=True)
-    test_loader = DataLoader(test_ds, batch_size=args.batch_size, shuffle=False, num_workers=num_workers, pin_memory=True)
+    num_workers = args.workers
+    loader_options = dict(batch_size=args.batch_size, num_workers=num_workers, pin_memory=device.type == "cuda")
+    train_generator = torch.Generator()
+    train_loader = DataLoader(train_ds, shuffle=True, generator=train_generator, **loader_options)
+    val_loader = DataLoader(val_ds, **loader_options)
+    test_loader = DataLoader(test_ds, **loader_options)
 
     resume = not args.no_resume
     progress_path = os.path.join(args.out_dir, "completed_models.json")
+    manifest_path = os.path.join(args.out_dir, "split_manifest.json")
+    manifest = {
+        "settings": {key: value for key, value in vars(args).items()
+                     if key not in {"models", "out_dir", "no_resume", "workers", "max_vram_gb"}},
+        "real_cloudy": has_real_cloudy,
+        "splits": {},
+    }
+    for split, samples in (("train", train_s), ("validation", val_s), ("test", test_s)):
+        scenes = {}
+        for sample in samples:
+            scenes.setdefault(sample["scene_id"], []).append(sample["patch_id"])
+        manifest["splits"][split] = scenes
+        print(f"{split}: {len(scenes)} scenes")
+    if os.path.exists(manifest_path):
+        with open(manifest_path, encoding="utf-8") as file:
+            previous = json.load(file)
+            previous["settings"].setdefault("augment", False)
+            previous["settings"].setdefault("edge_weight", 0.0)
+            if previous != manifest:
+                raise ValueError("Split or training settings changed. Use a new --out-dir.")
+    elif any(name.endswith(("_last.pt", "_best.pt", "completed_models.json"))
+             for name in os.listdir(args.out_dir)):
+        raise ValueError("Existing results lack a split manifest. Use a new --out-dir.")
+    else:
+        with open(manifest_path, "x", encoding="utf-8") as file:
+            json.dump(manifest, file, indent=2)
     completed_store: Dict[str, Dict] = {}
     if resume and os.path.isfile(progress_path):
         with open(progress_path, "r", encoding="utf-8") as f:
@@ -474,9 +565,15 @@ def main():
         "proposed_swin_cgan": "Ours: Proposed Hybrid Swin-cGAN + Uncertainty",
         "proposed_swin_cgan_v2": "Ours v2: Improved Hybrid Swin-SE + Uncertainty (No-GAN)",
         "proposed_swin_cgan_v3": "Ours v3: Hybrid Swin-SE + Uncertainty (NDVI Fine-Tuned)",
+        "cloud_gated_v4": "V4: Change-gated SAR and optical fusion",
+        "cloud_gated_v5": "V5: Change-gated fusion with pooled attention context",
     }
-    scope = f"P5000 ({args.season}, {len(test_s)} test patches)"
+    hardware = torch.cuda.get_device_name(device) if device.type == "cuda" else "CPU"
+    scope = f"{hardware} ({args.season}, {len(test_s)} test patches)"
     for m_name in args.models:
+        torch.manual_seed(args.seed)
+        np.random.seed(args.seed)
+        train_generator.manual_seed(args.seed)
         if resume and m_name in completed_store:
             print(f"\n=== Skipping {m_name} (already completed in {progress_path}) ===")
             entry = completed_store[m_name]
@@ -495,6 +592,7 @@ def main():
             base_ch=args.base_ch,
             out_dir=args.out_dir,
             resume=resume,
+            edge_weight=args.edge_weight,
         )
         m_hist = metrics.pop("_history", [])
         histories[label_map.get(m_name, m_name)] = m_hist

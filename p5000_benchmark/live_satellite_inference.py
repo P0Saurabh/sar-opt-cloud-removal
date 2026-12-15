@@ -257,6 +257,16 @@ def run_tiled_inference(
 ) -> np.ndarray:
     """Run overlap-blended tiled inference over a (13, H, W) + (2, H, W) scene."""
     _, h, w = s2_cloudy.shape
+    if not 0 < stride <= tile_size or tile_size % 8:
+        raise ValueError("Use a tile size divisible by eight and a stride between one and the tile size.")
+    if s1.shape != (2, h, w) or s2_cloudy.shape[0] != 13 or not min(h, w):
+        raise ValueError("Expected aligned nonempty 13-band optical and 2-band SAR inputs.")
+    original_h, original_w = h, w
+    if min(h, w) < tile_size:
+        padding = ((0, 0), (0, max(0, tile_size - h)), (0, max(0, tile_size - w)))
+        s2_cloudy = np.pad(s2_cloudy, padding, mode="edge")
+        s1 = np.pad(s1, padding, mode="edge")
+        _, h, w = s2_cloudy.shape
     pred_acc = np.zeros_like(s2_cloudy, dtype=np.float32)
     weight_acc = np.zeros((1, h, w), dtype=np.float32)
 
@@ -279,7 +289,24 @@ def run_tiled_inference(
             pred_acc[:, y : y + tile_size, x : x + tile_size] += out_t[0].cpu().numpy() * win_2d
             weight_acc[:, y : y + tile_size, x : x + tile_size] += win_2d
 
-    return np.clip(pred_acc / np.maximum(weight_acc, 1e-6), 0.0, 1.0)
+    # The cropped Hann window is strictly positive, even at the four corners.
+    pred_acc /= weight_acc
+    return np.clip(pred_acc[:, :original_h, :original_w], 0.0, 1.0)
+
+
+def enhanced_rgb(pred: np.ndarray) -> np.ndarray:
+    """Display-only stretch and bounded luminance sharpening for Sentinel-2 RGB."""
+    rgb = np.clip(pred[[3, 2, 1]].transpose(1, 2, 0), 0, 1).astype(np.float32)
+    luminance = rgb @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    low, high = np.percentile(luminance, [1, 99])
+    # Bound the stretch for flat, dark or completely cloud-covered patches.
+    black = min(float(low) * 0.8, 0.06)
+    white = max(float(high), 0.22)
+    scaled = np.clip((rgb - black) / (white - black), 0, 1) ** 0.77
+    intensity = torch.from_numpy(scaled.mean(axis=2))[None, None]
+    smooth = torch.nn.functional.avg_pool2d(intensity, 3, 1, 1, count_include_pad=False)
+    detail = (intensity - smooth)[0, 0].numpy().clip(-0.06, 0.06)
+    return np.clip(scaled + 0.45 * detail[..., None], 0, 1)
 
 
 def save_outputs(
@@ -314,21 +341,25 @@ def save_outputs(
         return np.clip(rgb * 3.0, 0.0, 1.0)
 
     has_ref = aligned.get("s2_clear_ref") is not None
-    cols = 4 if has_ref else 3
+    preview = enhanced_rgb(pred)
+    plt.imsave(os.path.join(out_dir, f"live_{model_name}_enhanced.png"), preview)
+    cols = 5 if has_ref else 4
     fig, axes = plt.subplots(1, cols, figsize=(4.2 * cols, 4.2))
     axes[0].imshow(aligned["s1"][0], cmap="gray")
-    axes[0].set_title("Sentinel-1 VV (Live SAR)")
+    axes[0].set_title("Sentinel-1 VV")
     axes[1].imshow(to_rgb(aligned["s2_cloudy"]))
-    axes[1].set_title("Live Cloudy Sentinel-2")
+    axes[1].set_title("Cloudy Sentinel-2")
     axes[2].imshow(to_rgb(pred))
-    axes[2].set_title(f"AI Reconstructed ({model_name})")
+    axes[2].set_title(f"Reconstruction ({model_name})", fontsize=10)
+    axes[3].imshow(preview)
+    axes[3].set_title("Enhanced RGB preview")
     if has_ref:
-        axes[3].imshow(to_rgb(aligned["s2_clear_ref"]))
-        axes[3].set_title("Nearest Clear Reference")
+        axes[4].imshow(to_rgb(aligned["s2_clear_ref"]))
+        axes[4].set_title("Clear reference")
     for ax in axes:
         ax.axis("off")
     plt.tight_layout()
-    plt.savefig(png_path, dpi=150)
+    plt.savefig(png_path, dpi=150, bbox_inches="tight", pad_inches=0.12)
     plt.close(fig)
     return tif_path, png_path
 

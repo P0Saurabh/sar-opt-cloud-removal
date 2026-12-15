@@ -1,6 +1,6 @@
 # ISRO ResourceSat LISS-IV Domain Adaptation Guide
 
-This document details how the **SEN12MS-CR** (Sentinel-1 + Sentinel-2) cloud-removal framework transfers to **ISRO ResourceSat-2/2A LISS-IV** imagery.
+This document proposes a transfer protocol from SEN12MS-CR to ISRO ResourceSat-2/2A LISS-IV imagery. The recorded benchmark evidence covers Sentinel data. LISS-IV performance and calibration remain unverified.
 
 ---
 

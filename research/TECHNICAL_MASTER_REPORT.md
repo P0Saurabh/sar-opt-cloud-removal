@@ -1,5 +1,7 @@
 # Technical R&D Master Report: Multimodal Generative Cloud Removal for Optical & LISS-IV Satellite Imagery
 
+This report records the project design history. Use the [architecture guide](../docs/architecture.md) and [experiment ledger](../docs/experiments.md) for the V5 implementation and latest evidence.
+
 **Project:** Multimodal Generative Cloud Removal for Optical & LISS-IV Satellite Imagery  
 **Benchmark Dataset:** SEN12MS-CR (`ROIs1158_spring` small-data validation + full-benchmark comparison)  
 **Target Deployment:** 16 GB NVIDIA Quadro P5000 (hard-capped at **12 GB VRAM**) → Transfer to **ISRO ResourceSat LISS-IV (5.8 m)**
@@ -143,4 +145,19 @@ See [LISS4_DOMAIN_ADAPTATION.md](LISS4_DOMAIN_ADAPTATION.md) for the full 5.8 m 
    **A:** LISS-IV's 3 bands (`B2 Green, B3 Red, B4 NIR`) match Sentinel-2 `B03, B04, B08` physically. We pretrain the SAR encoder, cross-modal gates, and Transformer bottleneck on SEN12MS-CR, resample Sentinel-1 GRD to the 5.8m LISS-IV grid via `rasterio`, and fine-tune the 3-band input/output projections on LISS-IV + Sentinel-1 pairs.
 
 5. **Q: How do you ensure your small-data benchmark isn't overfitting or leaking data?**  
-   **A:** `build_scene_splits()` in [dataset.py](../p5000_benchmark/dataset.py) splits strictly by **`scene_id`** (never patch ID), so patches from the same geographic scene never appear in both training and test sets.
+   **A:** `build_scene_splits()` in [dataset.py](../p5000_benchmark/dataset.py) splits strictly by **`scene_id`** (never patch ID), so patches from the same geographic scene never appear in both training and test sets. Balanced round-robin subset sampling (`_balanced_subset`) and `split_manifest.json` enforce exact reproducibility across model comparisons.
+
+---
+
+## 6. Implemented Model Evolution & Verified Results (`v1`–`v5`)
+
+While Sections 1–5 document the core `ProposedSwinCGAN` framework, the benchmark suite in [p5000_benchmark/models.py](../p5000_benchmark/models.py) has evolved through five variants:
+
+- **`v1` (`proposed_swin_cgan`):** Original PatchGAN cGAN + uncertainty head (`4.89M` params). Suffered an Epoch 3 **`-2.74 dB` Val PSNR crash** when PatchGAN activated.
+- **`v2` (`proposed_swin_cgan_v2`, Best 20-Scene Test):** Removed PatchGAN; added `SEBlock` decoder attention, scaled positional embeddings (`pos_scale = 0.1`), zero dropout, straight-through `[0, 1]` clamp, and FP32 composite loss (`Charbonnier + 2.0*(1 - cos_sim) + w_NDVI*NDVI + 0.25*(1 - SSIM) + 0.02*Uncertainty`). Beat `DSen2-CR` on **5/5 metrics** on the 20-scene split (`30.08 dB` PSNR, `0.873` SSIM, `6.974°` SAM, `0.0222` MAE, `0.1118` NDVI Err, `20.6 ms / patch`).
+- **`v3` (`proposed_swin_cgan_v3`):** 8-epoch NDVI fine-tune (`w_NDVI = 0.30`, `lr = 8e-5`) from `v2_best.pt`. Pushed 20-scene Val PSNR to **`33.32 dB` / `0.913` Val SSIM** while dipping slightly on Test (`30.01 dB`), confirming 20-scene saturation.
+- **`v4` (`cloud_gated_v4`, experimental):** Adds a learned local SAR detail retention gate (`detail_gate`) and an optical-driven correction-strength gate (`strength = 0.1 + 0.9 * sigmoid(logits)`) controlling multi-scale SAR fusion and residual updates.
+- **`v5` (`cloud_gated_v5`, experimental):** Inherits `v4` gating and averages keys/values in `2×2` cells in both Transformer bottleneck blocks (`1,024` queries × `256` keys per `256×256` patch).
+
+### Full 41-Scene Scale-Up Summary (`outputs_phase2_full41/`, separate split)
+On all 41 `ROIs1158_spring` scenes (`6,000` train / `1,500` val / `1,500` test patches, `12` epochs, `batch_size = 8`, Quadro P5000), `proposed_swin_cgan_v2` achieved **`27.16 dB` Test PSNR** (`29.33 dB` Best Val PSNR at Epoch 6), **`0.824` SSIM**, **`10.384°` SAM**, **`0.0351` MAE**, and **`0.1239` NDVI Err** at **`20.7 ms / patch`** (`13.46 GB` peak VRAM). Do not compare directly with the 20-scene (`500` test patch) split.

@@ -1,8 +1,10 @@
 # Cloud Removal & SAR-Optical Fusion Research Papers & Technical Docs
 
+Use the [experiment ledger](../docs/experiments.md) for current V5 and V2 run status, historical scope, and measured results. The [architecture guide](../docs/architecture.md) covers the latest implementation.
+
 This directory contains open-access PDFs for the SEN12MS-CR dataset and benchmarked cloud removal architectures, plus technical R&D documentation for multimodal SAR–optical cloud removal.
 
-## Latest Verified Results (20-Scene Split, Quadro P5000)
+## Historical results (20 candidate scenes, Quadro P5000)
 
 From [outputs_phase1_20s/benchmark_comparison.md](../p5000_benchmark/outputs_phase1_20s/benchmark_comparison.md) (`2,000` train / `500` val / `500` test patches, `ROIs1158_spring`, non-leaking scene split):
 
@@ -11,22 +13,32 @@ From [outputs_phase1_20s/benchmark_comparison.md](../p5000_benchmark/outputs_pha
 | `SAR-Opt-cGAN` (Baseline) | 0.0281 | 8.115 | 27.85 | 0.830 | 0.1093 | 30.06 dB | 59.5 | 4.53 |
 | `DSen2-CR` (Baseline) | 0.0255 | 7.163 | 29.08 | 0.867 | 0.1198 | 31.33 dB | 31.0 | 1.35 |
 | `ProposedSwinCGAN` (Ours v1, PatchGAN) | 0.0243 | 7.344 | 28.78 | 0.847 | **0.0973** | 31.39 dB | 72.4 | 4.89 |
-| **`ProposedSwinCGANV2` (Ours v2, BEST Test)** | **0.0222** | **6.974** | **30.08** | **0.873** | 0.1118 | 32.85 dB | **20.6** | 4.90 |
+| **`ProposedSwinCGANV2` (Ours v2, BEST Test)** | **0.0222** | **6.974** | **30.08** | **0.873** | 0.1118 | 32.85 dB | 2004.2 | 4.90 |
 | `ProposedSwinCGANV3` (Ours v3, NDVI FT) | 0.0228 | 7.145 | 30.01 | **0.873** | 0.1161 | **33.32 dB** | **20.6** | 4.90 |
 
-- **`Ours v2` beats `DSen2-CR` on all 5/5 metrics** (`+1.00 dB` PSNR, `-12.9%` MAE, `-0.189°` SAM, `+0.006` SSIM, `-6.7%` NDVI Err) at **`20.6 ms / patch`** (`~48.5 FPS`).
+- **`Ours v2` beats `DSen2-CR` on all 5/5 metrics** (`+1.00 dB` PSNR, `-12.9%` MAE, `-0.189°` SAM, `+0.006` SSIM, `-6.7%` NDVI Err) on the historical split.
 - **3-tier cloud showcase (`Light` / `Medium` / `Heavy`):** [cloud_levels_showcase_v2.png](../p5000_benchmark/outputs_phase1_20s/cloud_levels_showcase_v2.png) (`+9.77` / `+17.24` / `+18.57 dB`).
 - **`Ours v3` saturation finding:** Reached **`33.32 dB` Val PSNR / `0.913` Val SSIM** while dipping slightly on Test (`30.01 dB`), confirming the 20-scene split is saturated.
 
+## Phase 2 Scale-Up (Full 41-Scene Split, Quadro P5000)
+
+From [outputs_phase2_full41/benchmark_comparison.md](../p5000_benchmark/outputs_phase2_full41/benchmark_comparison.md) (`6,000` train / `1,500` val / `1,500` test patches across all 41 `ROIs1158_spring` scenes, `12` epochs, `batch_size = 8`):
+
+| Model | MAE ↓ | SAM (°) ↓ | PSNR (dB) ↑ | SSIM ↑ | NDVI Err ↓ | Best Val PSNR ↑ | Peak VRAM (GB) | Infer (ms) ↓ | Params (M) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `ProposedSwinCGANV2` (Ours v2, No-GAN) | 0.0351 | 10.384 | 27.16 | 0.824 | 0.1239 | 29.33 dB (E06) | 13.46 | 20.7 | 4.90 |
+
+*(Do not compare directly with the 20-scene split above. Experimental `cloud_gated_v4` and `cloud_gated_v5` variants are implemented in `p5000_benchmark/models.py` with CPU smoke tests completed under `outputs/{v4,v5}_*_pilot/` and balanced GPU runs ready via `split_manifest.json`.)*
+
 ## Technical R&D Documentation
 
-- [PAPER_MANUSCRIPT_TEMPLATE.md](PAPER_MANUSCRIPT_TEMPLATE.md) — Complete publication-style research paper draft (Abstract through Conclusion + `[TBD]` results/ablation/VRAM tables ready to fill after your P5000 run).
+- [PAPER_MANUSCRIPT_TEMPLATE.md](PAPER_MANUSCRIPT_TEMPLATE.md) — Publication-style research paper draft (Abstract through Conclusion with Tables I–III populated from verified 20-scene P5000 runs plus 41-scene scale-up notes).
 - [CLOUD_TAXONOMY_AND_LOSS_ANALYSIS.md](CLOUD_TAXONOMY_AND_LOSS_ANALYSIS.md) — Optical vs. SAR signatures across cloud/shadow/water/urban classes, mathematical loss theory, and failure-mode mitigations.
-- [TECHNICAL_MASTER_REPORT.md](TECHNICAL_MASTER_REPORT.md) — Complete publication-style R&D dossier: problem formulation, 3-era literature review, full mathematical spec of `ProposedSwinCGAN`, memory/VRAM budget, LISS-IV band mapping, and technical Q&A guide.
-- [ARCHITECTURE_RATIONALE.md](ARCHITECTURE_RATIONALE.md) — Mermaid architecture diagram, part-by-part deep dive (What, How, Why), and 6-model comparison table.
+- [TECHNICAL_MASTER_REPORT.md](TECHNICAL_MASTER_REPORT.md) — Complete publication-style R&D dossier: problem formulation, 3-era literature review, mathematical spec, `v1`–`v5` evolution summary, memory/VRAM budget, LISS-IV band mapping, and technical Q&A guide.
+- [ARCHITECTURE_RATIONALE.md](ARCHITECTURE_RATIONALE.md) — Mermaid architecture diagram, part-by-part deep dive (What, How, Why), and full model comparison table (`v1`–`v5` + baselines).
 - [LITERATURE_SYNTHESIS.md](LITERATURE_SYNTHESIS.md) — Comparative synthesis of all 13 SEN12MS-CR methods across 3 eras and the research gaps we address.
 - [LISS4_DOMAIN_ADAPTATION.md](LISS4_DOMAIN_ADAPTATION.md) — Sensor mapping, 5.8m SAR-Optical co-registration, cloud/shadow masking without SWIR, and transfer learning to ISRO LISS-IV.
-- [EXPERIMENTAL_PROTOCOL.md](EXPERIMENTAL_PROTOCOL.md) — Scene-level split rules, metric definitions, 6-model ablation matrix, and 12 GB VRAM execution protocol.
+- [EXPERIMENTAL_PROTOCOL.md](EXPERIMENTAL_PROTOCOL.md) — Scene-level balanced split rules, `split_manifest.json` reproducibility, metric definitions, Phase 1 (20-scene) & Phase 2 (41-scene) results, and CPU pilots.
 - [references.bib](references.bib) — BibTeX citations for SEN12MS-CR and all 13 benchmarked papers.
 
 ## Downloaded PDFs (Open Access)

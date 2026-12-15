@@ -1,4 +1,6 @@
 # Architecture Rationale, Diagrams & Part-by-Part Deep Dive
+
+Sections 1–5 record the V1–V3 design history. The [current architecture guide](../docs/architecture.md) documents V4/V5, the reconstruction-error head, and the exact loss weights.
 **Project:** Generative AI-Based Cloud Removal and Reconstruction for LISS-IV Satellite Imagery  
 **Benchmark Dataset:** SEN12MS-CR (`ROIs1158_spring` small-data validation on NVIDIA Quadro P5000, 12 GB VRAM cap)
 
@@ -138,6 +140,8 @@ flowchart TB
 | `DSen2CR` | Yes | Early Concat + 8 ResBlocks | No | No | No | Published baseline (Meraner 2020) |
 | `ProposedSwinCGAN` (v1) | Yes | Multi-Scale Cross-Modal Gate | Yes (Transformer) | Yes (PatchGAN) | Yes (Per-pixel) | Ablation v1 (GAN crash at E03) |
 | **`ProposedSwinCGANV2` (v2 / v3)** | **Yes** | **Multi-Scale Cross-Modal Gate + SE Decoder** | **Yes (Scaled Pos, 0-Drop)** | **No (Stable FP32)** | **Yes (Per-pixel)** | **Flagship Improved Model (5/5 win vs DSen2-CR)** |
+| `CloudGatedV4` (`cloud_gated_v4`) | Yes | Optical Change Gate + Local SAR Detail Gate + SE | Yes (Scaled Pos, 0-Drop) | No (Stable FP32) | Yes (Error Head) | Experimental v4 (change-gated fusion) |
+| `CloudGatedV5` (`cloud_gated_v5`) | Yes | Same as v4 | Yes (2×2 Pooled K/V) | No (Stable FP32) | Yes (Error Head) | Experimental v5 (reduced attention context) |
 
 ---
 
@@ -163,5 +167,20 @@ Empirical analysis of the 20-scene Phase 1 run (`outputs_phase1_20s/*_history.cs
 - **MAE:** `0.0243 → 0.0222` (**`-8.6%`** vs v1; **`-12.9%`** vs `DSen2-CR`)
 - **SAM:** `7.344° → 6.974°` (**`-0.370°`** vs v1; **`-0.189°`** vs `DSen2-CR`)
 - **SSIM:** `0.847 → 0.873` (**`+0.026`** vs v1; **`+0.006`** vs `DSen2-CR`)
-- **NDVI Err:** `0.1118` (**`-6.7%`** vs `DSen2-CR` `0.1198`; `v3` fine-tune targets `<0.097` to also beat `v1`).
-- **Peak Validation:** **`32.85 dB` PSNR / `0.910` SSIM / `0.0201` MAE** at Epoch 14.
+- **NDVI Err:** `0.1118` (**`-6.7%`** vs `DSen2-CR` `0.1198`; `v3` fine-tune reached `0.1161` on Test and `33.32 dB` on Val).
+- **Peak Validation:** **`32.85 dB` PSNR / `0.910` SSIM / `0.0201` MAE** at Epoch 14 (`v3` reached `33.32 dB` / `0.913` SSIM).
+
+---
+
+## 6. Experimental `CloudGatedV4` and `CloudGatedV5` Variants
+
+Implemented in [p5000_benchmark/models.py](../p5000_benchmark/models.py) as subclasses of `ProposedSwinCGANV2` (`4.90M` params) for controlled evaluation on balanced 41-scene splits:
+
+- **`CloudGatedV4` (`cloud_gated_v4`):**
+  - **Local SAR Detail Gate (`detail_gate`):** Separates SAR into a `3×3` local mean and high-frequency detail (`s1 - local`), learning a `[0, 1]` retention gate to suppress speckle while keeping structural edges.
+  - **Optical Change / Correction-Strength Gate (`change_logits`):** Predicts a per-pixel correction strength `strength = 0.1 + 0.9 * sigmoid(logits)` from optical features and raw cloudy input. This gates SAR features inside `fuse1..3` (downsampled across scales) and scales the final residual update (`s2_cloudy + strength * head_res(features)`). A minimum floor of `0.1` keeps a correction path open for missed clouds and dark shadows.
+  - **Training Target Interpretation:** Supervised against the mean absolute difference across 13 bands divided by `0.15` and clipped to `[0, 1]`. Because this proxy also responds to shadows, seasonal changes, and misregistration, interpret it as **correction strength** rather than a strict cloud mask.
+- **`CloudGatedV5` (`cloud_gated_v5`):**
+  - Inherits all `CloudGatedV4` gating and sets `pool_context = True` on both bottleneck attention blocks (`tx1`, `tx2`). Each block preserves all `1,024` query positions while `2×2` average-pooling keys and values (`256` keys per `256×256` patch) to reduce attention cost and peak VRAM.
+
+> Full GPU comparison against `v2` on the balanced 41-scene split is pending; CPU smoke-test results (`12` test patches) are recorded under `p5000_benchmark/outputs/{v4_cpu_pilot,v5_cpu_pilot,v5_detail_pilot}/`.

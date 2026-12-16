@@ -44,8 +44,8 @@ def _gaussian_window(window_size: int = 11, sigma: float = 1.5, channels: int = 
     return window
 
 
-def compute_ssim(pred: torch.Tensor, target: torch.Tensor, window_size: int = 11, data_range: float = 1.0) -> torch.Tensor:
-    """Fast GPU-friendly SSIM across all 13 spectral bands."""
+def compute_ssim_map(pred: torch.Tensor, target: torch.Tensor, window_size: int = 11, data_range: float = 1.0) -> torch.Tensor:
+    """Per-band Gaussian-window SSIM map."""
     channels = pred.shape[1]
     window = _gaussian_window(window_size, 1.5, channels, device=pred.device, dtype=pred.dtype)
     pad = window_size // 2
@@ -65,7 +65,12 @@ def compute_ssim(pred: torch.Tensor, target: torch.Tensor, window_size: int = 11
     c2 = (0.03 * data_range) ** 2
 
     ssim_map = ((2 * mu1_mu2 + c1) * (2 * sigma12 + c2)) / ((mu1_sq + mu2_sq + c1) * (sigma1_sq + sigma2_sq + c2))
-    return torch.mean(ssim_map)
+    return ssim_map
+
+
+def compute_ssim(pred: torch.Tensor, target: torch.Tensor, window_size: int = 11, data_range: float = 1.0) -> torch.Tensor:
+    """Fast GPU-friendly SSIM across all spectral bands."""
+    return compute_ssim_map(pred,target,window_size,data_range).mean()
 
 
 def compute_ndvi_error(pred: torch.Tensor, target: torch.Tensor, eps: float = 1e-6) -> torch.Tensor:

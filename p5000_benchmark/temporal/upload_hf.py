@@ -87,6 +87,10 @@ def build_run_card(run_name: str, run_dir: Path, staged_files: list[Path]) -> st
             "cloud_MAE",
             "cloud_SAM",
             "cloud_NDVI_Err",
+            "cloud_interior_SSIM",
+            "cloud_interior_SSIM_n",
+            "clear_valid_MAE",
+            "clear_valid_max_error",
             "ctx_coverage",
             "PSNR",
             "SSIM",
@@ -94,11 +98,23 @@ def build_run_card(run_name: str, run_dir: Path, staged_files: list[Path]) -> st
             "MAE",
             "NDVI_Err",
             "peak_vram_gb",
+            "train_peak_vram_gb",
+            "training_seconds",
+            "parameters",
             "infer_ms",
         ):
             if k in t and isinstance(t[k], (int, float)):
                 lines.append(f"| `{k}` | `{t[k]:.4f}` |")
         lines.append("")
+        if "cloud_bins" in t:
+            lines += ["### Severity breakdown (cloud fraction of valid reference pixels)", "",
+                      "| Cloud coverage | n | PSNR (dB) | MAE | SAM (deg) | NDVI error | Cloud-interior SSIM |",
+                      "|---|---:|---:|---:|---:|---:|---:|"]
+            fmt=lambda v: f"{v:.4f}" if isinstance(v,(float,int)) else "—"
+            for label,m in t["cloud_bins"].items():
+                lines.append(f"| {label} | {m['n']} | "+ " | ".join(fmt(m.get(k)) for k in
+                    ("cloud_PSNR","cloud_MAE","cloud_SAM","cloud_NDVI_Err","cloud_interior_SSIM"))+" |")
+            lines += ["","Cloud-interior SSIM uses only fully valid 11×11 cloudy windows; its sample support is recorded in test.json.",""]
 
         if "per_aoi" in t and isinstance(t["per_aoi"], dict):
             lines += [

@@ -92,3 +92,96 @@ Tested on `shavak` (Quadro P5000, hard-capped via `--max-vram-gb 8.0`) on the `d
 | **`temporal_v4` + `skip_res` (`12 GB` cap)** | 0.24 M | 29.26 dB | **27.77 dB** | **0.0321** | **7.70** | **0.1246** | 0.696 GB | **9.56** |
 
 *(Do not compare these 12-band constructed-occlusion metrics directly against 13-band `SEN12MS-CR` `V5` or full-season published papers. Default `--max-vram-gb` is `12.0` in `train.py`; `predict.py` supports `temporal_v1`–`temporal_v5`, `dsen2_cr_lite`, and `uncrtaints_lite`.)*
+
+## Unattended Shavak benchmark (expanded AOIs)
+
+Run the launcher from the Windows project root **while still on the Shavak network**:
+
+```powershell
+.\p5000_benchmark\temporal\launch_overnight.ps1 -MaxHours 12
+```
+
+It checks SSH, validates and copies only complete AOIs into an independent snapshot,
+hashes every referenced frame/manifest and all ordered split samples, transfers the
+snapshot and an isolated copy of the Python code, verifies the hashes on Shavak,
+and starts one detached `nohup` queue. The existing server project and old results
+are not overwritten. The default training stride is 128; validation/test stride
+remains 256. A snapshot must contain usable samples in all splits, at least two
+usable test AOIs, and consistent collection settings. The queue rejects changed
+sample lists on resume/evaluation.
+
+If time runs out before a second test AOI becomes usable, the following explicitly
+marks the resulting experiment as a limited one-test-AOI **pilot**:
+
+```powershell
+.\p5000_benchmark\temporal\launch_overnight.ps1 -MaxHours 12 -AllowOneTestAoi
+```
+
+Do not stop a dataset collector merely to inspect completed AOIs; it can finish
+independently of a frozen copy. Use a new run ID for a new snapshot. If two
+collectors target the same AOI, stop one before restarting collection.
+
+### Queue order
+
+1. V4 width 32; UnCRtainTS Lite; GLF-CR Lite; DSen2-CR Lite; V4 width 48.
+   All use 20 epochs, batch size 2, cosine learning rate, the same train/validation/test
+   samples, context erosion, augmentation, learning rate and edge-loss weight.
+2. Select the better V4 width by validation cloud PSNR. Train matched no-SAR,
+   single-date (zero temporal inputs), and no-edge-loss ablations. These change
+   one factor at a time. Do **not** choose the winner from the test set.
+3. If the time window permits, train the selected width from scratch for 40 epochs.
+   Report this extra-budget model separately from the matched 20-epoch comparison.
+4. Freeze selection, evaluate all completed models on the held-out test split, and
+   calculate the parameter-free nearest-clear baseline with the same optical context.
+   Results include cloud-only PSNR, MAE, SAM, NDVI error, cloud-interior SSIM,
+   valid-clear preservation, per-AOI and 20-percentage-point cloud-coverage
+   bins (including empty-bin counts), and fixed first-example panels per
+   populated bin. Whole-patch metrics are retained but can be inflated by copied
+   pixels; cloud-interior SSIM uses only fully valid cloudy 11x11 windows.
+5. If approximately 3.5 hours remain, run the separate single-date CloudGatedV4
+   ablation using the original V5 41-scene split manifest. The existing
+   single-date trainer rejects any manifest/settings mismatch before training.
+
+GLF-CR Lite, DSen2-CR Lite, and UnCRtainTS Lite are **local paper-inspired
+adaptations**, not official implementations or published-score reproductions.
+UnCRtainTS Lite is evaluated for reflectance reconstruction only; its variance
+head is not trained/calibrated under the shared reconstruction loss. Parameter
+counts and differing input modalities must be disclosed. This temporal
+constructed-occlusion protocol is distinct from the SEN12MS-CR benchmark.
+
+All GPU jobs are sequential (12 GiB cap for temporal, 14 GiB cap for single-date).
+The hours limit is a soft planning window for optional experiments; essential
+experiments and final test evaluation can extend past it, up to a hard GPU
+deadline of two additional hours by default (only queue-owned processes are
+stopped, retaining completed epoch checkpoints). A CUDA/free-memory
+and disk check prevents silent CPU training or starting on a busy GPU. Checkpoints
+are atomically saved each epoch; interruptions are retried once with optimizer
+and scheduler state restored. New checkpoints require matching configuration and
+sample hashes; do not attempt to resume older checkpoints without these fields.
+
+Results and periodic resumable checkpoint progress are uploaded to the configured
+Hugging Face repository (no raw dataset uploaded). The local results survive
+failed uploads; final pending uploads are retried. Before leaving, verify that
+the queue PID is alive, the first run log has entered training, and `nvidia-smi`
+shows the expected job. The launcher prints the server log path and HF URL.
+
+```powershell
+# Offline verification (synthetic fixture, not a quality result)
+.\.venv\Scripts\python.exe -m p5000_benchmark.temporal.overnight_smoke_test
+```
+
+## Verified Overnight Benchmark (`20261216_170405`) & Next Steps
+
+The full 10-job overnight queue completed cleanly on `shavak` (`p5000_benchmark/outputs/20261216_170405/`, `train=340`, `val=68`, `test=39` across `gujarat_coast_test`, `odisha_delta_test`, `west_bengal_fields`):
+- **Matched 20-epoch comparison:** `v4_w48` (**28.29 dB** `cloud_PSNR`, `6.65°` SAM, `0.8423` interior SSIM) > `v4_w32` (`28.27 dB`) > `uncrtaints_lite` (`28.18 dB`) > `glf_cr_lite` (`27.26 dB`) > `dsen2_cr_lite` (`26.27 dB`) > `nearest_clear` (`25.38 dB`).
+- **40-epoch validation winner (`v4_w48_extended`):** **28.60 dB** `cloud_PSNR`, `6.19°` SAM, `0.1038` NDVI Err, `0.8516` interior SSIM, and **27.95 dB** under `80–100%` clouds (`+4.16 dB` over `nearest_clear`).
+- **Ablations (20 ep):** `v4_w48_no_temporal` dropped to `26.97 dB` (`-1.33 dB`), `v4_w48_no_edge` dropped to `27.92 dB`, and `v4_w48_no_sar` scored `28.48 dB` because standard test context coverage was `99.86%`.
+
+### Next Controlled Experiment on Shavak (`--context-dropout 0.5`)
+Because high context coverage (`99.86%`) did not force `V4` to reconstruct pixels hidden across all dates, `train.py` now supports `--context-dropout`. Next on `shavak`:
+1. Collect harder validation/test patches from held-out monsoon locations where the *same* pixels are obscured in target and both context dates.
+2. Run the matched 20-epoch `V4` experiment with `--context-dropout 0.5` on the same frozen training split:
+```bash
+python -m p5000_benchmark.temporal.train --data data/overnight_snapshot_20261216_170405 --out results/v4_w48_ctxdrop --model temporal_v4 --width 48 --epochs 20 --batch-size 2 --augment --cosine --edge-weight 0.2 --context-dropout 0.5 --require-cuda
+```
+3. Compare against `v4_w48` (`28.29 dB`) and `v4_w48_no_temporal` (`26.97 dB`) on all-dates-obscured pixels before deciding whether to expand persistent-cloud training data or use a single-date fallback.

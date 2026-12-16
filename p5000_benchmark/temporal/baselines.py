@@ -89,3 +89,43 @@ class UnCRtainTSLite(nn.Module):
         if return_var:
             return out, self.var_head(feat) + 1e-4
         return out
+
+
+class GLFCRLite(nn.Module):
+    """Compact GLF-CR-style baseline (Xu et al., 2022): global bottleneck attention + local SAR-guided fusion."""
+
+    def __init__(self, width: int = 32):
+        super().__init__()
+        self.opt_enc = nn.Sequential(
+            nn.Conv2d(13, width, 3, padding=1), nn.GroupNorm(4, width), nn.GELU(),
+            nn.Conv2d(width, width, 3, padding=1), nn.GroupNorm(4, width), nn.GELU(),
+        )
+        self.sar_enc = nn.Sequential(
+            nn.Conv2d(2, width, 3, padding=1), nn.GroupNorm(4, width), nn.GELU(),
+            nn.Conv2d(width, width, 3, padding=1), nn.GroupNorm(4, width), nn.GELU(),
+        )
+        # Local SAR-guided gating
+        self.local_gate = nn.Sequential(nn.Conv2d(width * 2, width, 1), nn.GELU(), nn.Conv2d(width, width, 3, padding=1), nn.Sigmoid())
+        # Global context attention at 1/8 scale (pooled K/V for low VRAM)
+        self.down = nn.Sequential(nn.AvgPool2d(8), nn.Conv2d(width, width, 3, padding=1), nn.GELU())
+        self.attn = nn.MultiheadAttention(width, num_heads=4, batch_first=True)
+        self.norm = nn.LayerNorm(width)
+        self.fuse = nn.Sequential(
+            nn.Conv2d(width * 2, width, 3, padding=1), nn.GroupNorm(4, width), nn.GELU(),
+            ResBlock(width), ResBlock(width),
+        )
+        self.head = nn.Conv2d(width, 12, 1)
+
+    def forward(self, observed, cloud, sar, context, valid, delta):
+        fo = self.opt_enc(torch.cat((observed * (1 - cloud), 1 - cloud), dim=1))
+        fs = self.sar_enc(sar)
+        g = self.local_gate(torch.cat((fo, fs), dim=1))
+        local_f = fo + g * fs
+        dg = self.down(local_f)
+        b, c, h8, w8 = dg.shape
+        tok = dg.flatten(2).transpose(1, 2)
+        tn = self.norm(tok)
+        att, _ = self.attn(tn, tn, tn, need_weights=False)
+        glob_f = F.interpolate((tok + att).transpose(1, 2).reshape(b, c, h8, w8), size=local_f.shape[-2:], mode='bilinear', align_corners=False)
+        pred = torch.sigmoid(self.head(self.fuse(torch.cat((local_f, glob_f), dim=1))))
+        return observed * (1 - cloud) + pred * cloud

@@ -276,3 +276,41 @@ All models below were trained and evaluated on the **exact same geographically d
 1. **Every model fits comfortably under `1.25 GB` VRAM** (well inside the `8.00 GB` cap) and runs in `15.7–31.8 ms` per `256×256` patch.
 2. **Multi-temporal beats non-learned & single-date baselines:** `uncrtaints_lite` (`27.01 dB`) beats `nearest_clear_baseline` by **`+3.33 dB`**, `dsen2_cr_lite` by **`+1.77 dB`**, and `temporal_single` by **`+1.16 dB`**.
 3. **Why `temporal_v2` won Val (`29.85 dB`) while `uncrtaints_lite` won Test (`27.01 dB`):** `temporal_v2` uses a direct weighted-context optical residual skip (`ctx_prior * available + head(x2)`), which recovers sharp roads/fields when context is clean (`29.29 dB` on Test `#3`, `78%` cloud) **but** inherits residual `SCL`-missed haze or seasonal crop changes when context frames have undetected cloud fringes (seen in `p5000_benchmark/outputs/temporal_8gb_summary/temporal_6way_showcase.png`). `UnCRtainTSLite` decodes learned features without copying `ctx_prior` directly, making it more robust to imperfect `SCL` masks on `west_bengal_fields`.
+
+---
+
+## 9. Completed Overnight Benchmark (`20261216_170405`, Shavak Quadro P5000)
+
+All 10 jobs in `p5000_benchmark/outputs/20261216_170405/` completed with `returncode=0` and are archived in `saurabh04/pgcp-ai-cloud-removal-results/20261216_170405/`.
+
+### 9.1 Matched 20-Epoch Multi-Temporal Benchmark & Ablations
+Frozen snapshot (`lock SHA-256: 08feb77fe5120d3840eddc57cca72fb7d1e086f311c859e05b7937bc7debc006`, `train=340` across 9 AOIs, `val=68` across 2 AOIs, `test=39` across 3 unseen test AOIs: `gujarat_coast_test` `13`, `odisha_delta_test` `3`, `west_bengal_fields` `23`):
+
+| Run | Ep | Val `cloud_PSNR` | Test `cloud_PSNR` ↑ | `cloud_MAE` ↓ | `cloud_SAM` (°) ↓ | `cloud_NDVI_Err` ↓ | `cloud_interior_SSIM` ↑ | `SSIM` ↑ | Params | Infer (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `nearest_clear` | 0 | — | 25.38 dB | 0.0430 | 10.45° | 0.2051 | 0.7654 | 0.8442 | 0 | — |
+| `dsen2_cr_lite` *(2020-inspired)* | 20 | 27.58 dB | 26.27 dB | 0.0386 | 8.65° | 0.1631 | 0.7647 | 0.8647 | 606,476 | 14.44 |
+| `glf_cr_lite` *(2022-inspired)* | 20 | 28.39 dB | 27.26 dB | 0.0342 | 7.57° | 0.1144 | 0.7841 | 0.8731 | 103,916 | 7.12 |
+| `uncrtaints_lite` *(2023-inspired)* | 20 | 30.81 dB | 28.18 dB | 0.0299 | 6.90° | 0.1155 | 0.8308 | 0.8914 | 90,573 | 8.28 |
+| `v4_w32` (`TemporalCloudNetV4`) | 20 | 30.77 dB | 28.27 dB | 0.0294 | 6.65° | 0.1194 | 0.8316 | 0.8916 | 430,552 | 11.85 |
+| **`v4_w48` (`TemporalCloudNetV4`)** | **20** | **31.08 dB** | **28.29 dB** | **0.0294** | **6.65°** | 0.1190 | **0.8423** | **0.8979** | 959,358 | 18.76 |
+| `v4_w48_no_temporal` *(ablation)* | 20 | 27.91 dB | 26.97 dB | 0.0354 | 7.73° | 0.1216 | 0.7802 | 0.8699 | 959,358 | 18.76 |
+| `v4_w48_no_edge` *(ablation)* | 20 | 30.96 dB | 27.92 dB | 0.0310 | 7.02° | 0.1312 | 0.8304 | 0.8897 | 959,358 | 18.74 |
+| `v4_w48_no_sar` *(ablation)* | 20 | 31.44 dB | 28.48 dB | 0.0284 | 6.58° | 0.1243 | 0.8423 | 0.9001 | 959,358 | 18.82 |
+| **`v4_w48_extended` *(40-ep budget)*** | **40** | **31.54 dB** | **28.60 dB** | **0.0284** | **6.19°** | **0.1038** | **0.8516** | **0.9056** | 959,358 | 18.69 |
+
+- **Cloud-coverage bins (`v4_w48_extended`):** `0–20%` (`n=4`): `27.74 dB`; `20–40%` (`n=4`): `29.56 dB`; `40–60%` (`n=10`): `29.43 dB`; `60–80%` (`n=11`): `28.42 dB`; `80–100%` (`n=10`): **`27.95 dB`** (`+4.16 dB` vs `nearest_clear` `23.78 dB`). Exact clear-pixel preservation (`clear_valid_MAE = 0.0`).
+- **Matched 41-scene single-date ablation (`single_date_cloud_gated_v4`):** On the exact same `ROIs1158_spring` balanced `1,500`-patch test split, `CloudGatedV4` achieved **`28.18 dB` PSNR**, `0.846` SSIM, `9.504°` SAM, `0.0316` MAE, `0.1394` NDVI Err (`4.90 M` params, `11.44 GB` peak VRAM, `21.6 ms`), isolating a **`+0.77 dB`** gain from adding `2×2` pooled attention in `CloudGatedV5` (`28.95 dB`).
+
+### 9.2 Persistent-Cloud Stress Test & `--context-dropout` Fix
+Because the standard frozen test split had **`99.86%`** combined context coverage (`ctx_coverage = 0.9986`), `v4_w48_extended` relied heavily on `Context 1/2` (explaining why `v4_w48_no_sar` scored `28.48 dB` at 20 epochs). When stressed locally with overlapping heavy clouds on both target and context (`gujarat_coast_test` `idx=1`: `84.5%` target / `85%` context, `ctx_coverage=29.5%` → `25.84 dB`; `idx=8`: `58.9%` target / `60%+100%` context, `ctx_coverage=28.4%` → `23.53 dB`), regions occluded across all dates blurred instead of reconstructing sharp SAR structure.
+- **Fix implemented:** Added `apply_context_cloud_dropout(...)` and `--context-dropout` to [p5000_benchmark/temporal/train.py](../p5000_benchmark/temporal/train.py) (verified locally with `smoke_test.py`, `overnight_smoke_test.py`, and gradient checks).
+
+---
+
+## 10. Next-Step Submission & Research Plan
+
+1. **Freeze `CloudGatedV5` as the submission & demo model:** Keep the `28.95 dB` balanced 41-scene checkpoint as the final single-date deliverable, backed by the matched `V4` (`28.18 dB`) → `V5` (`28.95 dB`, `+0.77 dB`) pooled-attention ablation.
+2. **Build a harder persistent-cloud evaluation set:** Downloaded `data/persistent_cloud_eval` via [p5000_benchmark/temporal/collect_persistent_eval.py](../p5000_benchmark/temporal/collect_persistent_eval.py) across 5 held-out monsoon AOIs (`89` total dates; `val=40` patches with `9` at `≥15%` natural overlap, `test=116` patches with `6` at `≥5%` overlap under standard context ranking).
+3. **Run one controlled 20-epoch `--context-dropout 0.5` experiment on Shavak:** Train `TemporalCloudNetV4` (`width=48`, `20` epochs, matched settings) with `--context-dropout 0.5` on the same frozen training split, and compare against `v4_w48` (`28.29 dB`) and `v4_w48_no_temporal` (`26.97 dB`) on both clear-context and all-dates-obscured pixels.
+4. **Decision rule:** If `--context-dropout 0.5` improves all-dates-obscured pixels without losing clear-context accuracy, expand training with more persistent-cloud examples; if the single-date model still wins on persistent clouds, evaluate a single-date fallback before spending more GPU time.

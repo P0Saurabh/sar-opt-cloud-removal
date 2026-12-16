@@ -9,7 +9,7 @@ from rasterio.transform import Affine
 import torch
 
 from .collect import BANDS
-from .baselines import DSen2CRLite, UnCRtainTSLite
+from .baselines import DSen2CRLite, GLFCRLite, UnCRtainTSLite
 from .train import TemporalCloudNet,TemporalCloudNetV2,TemporalCloudNetV3,TemporalCloudNetV4,TemporalCloudNetV5,day,load_frame,select_contexts
 
 
@@ -30,6 +30,7 @@ def main():
 
     target=load_frame(str(folder/rows[t]['file']))
     observed=target['optical'].astype(np.float32); sar=target['sar'].astype(np.float32)
+    if cfg.get('without_sar',False): sar.fill(0)
     h,w=observed.shape[-2:]
     clear_mask=target['clear'].astype(bool)
     sar_ok=target['sar_valid'].astype(bool)
@@ -47,16 +48,20 @@ def main():
         if len(others)<contexts: p.error(f'{contexts} distinct neighboring dates within {max_gap:g} days are required')
         ctx=[load_frame(str(folder/rows[i]['file'])) for i in others]
         valid=np.stack([f['clear'] for f in ctx])[:,None].astype(np.float32)
+        erode=int(cfg.get('context_erode',0))
+        if erode:
+            valid=(1-torch.nn.functional.max_pool2d(1-torch.from_numpy(valid),2*erode+1,stride=1,padding=erode)).numpy()
         context=np.stack([f['optical'] for f in ctx]).astype(np.float32)*valid
         delta=np.array([(day(rows[i])-day(rows[t]))/max_gap for i in others],np.float32)
 
     m_name=cfg.get('model','temporal_v1')
     mw=cfg['width']
     if m_name=='dsen2_cr_lite': model=DSen2CRLite(width=max(32,mw*2)).to(device)
+    elif m_name=='glf_cr_lite': model=GLFCRLite(width=max(32,mw)).to(device)
     elif m_name=='uncrtaints_lite': model=UnCRtainTSLite(width=max(32,mw)).to(device)
     elif m_name=='temporal_v2': model=TemporalCloudNetV2(mw).to(device)
     elif m_name=='temporal_v3': model=TemporalCloudNetV3(mw).to(device)
-    elif m_name=='temporal_v4': model=TemporalCloudNetV4(mw).to(device)
+    elif m_name=='temporal_v4': model=TemporalCloudNetV4(mw,dropout=cfg.get('dropout',.05)).to(device)
     elif m_name=='temporal_v5': model=TemporalCloudNetV5(mw).to(device)
     else: model=TemporalCloudNet(mw).to(device)
     model.load_state_dict(ck['state']); model.eval()

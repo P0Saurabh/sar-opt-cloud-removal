@@ -20,8 +20,13 @@ AREAS = [
     ('assam_floodplain',92.78,26.25,'train'), ('maharashtra_fields',76.77,19.12,'train'),
     ('chennai_coast',80.20,12.80,'train'), ('western_ghats',75.72,12.42,'train'),
     ('gujarat_drylands',71.82,23.55,'train'), ('odisha_fields',85.70,20.15,'train'),
+    ('madhya_pradesh_fields',77.95,22.75,'train'), ('rajasthan_drylands',73.02,26.28,'train'),
+    ('up_gangetic',80.95,26.85,'train'), ('andhra_coast',81.78,16.95,'train'),
+    ('chhattisgarh_forest',82.15,21.25,'train'), ('tamilnadu_delta',79.13,10.78,'train'),
     ('bihar_fields',85.15,25.83,'val'), ('kerala_coast',76.34,10.33,'val'),
+    ('haryana_fields',76.60,29.15,'val'), ('jharkhand_plateau',85.32,23.35,'val'),
     ('karnataka_fields',76.01,15.38,'test'), ('west_bengal_fields',87.90,23.34,'test'),
+    ('odisha_delta_test',86.35,20.45,'test'), ('gujarat_coast_test',70.45,21.52,'test'),
 ]
 
 

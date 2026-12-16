@@ -75,4 +75,19 @@ For scientifically meaningful real-cloud evaluation, acquire independent nearby 
 python -m p5000_benchmark.temporal.smoke_test
 ```
 
-This creates only temporary synthetic random arrays to check shape, gradient flow, preservation and evaluation. It cannot establish satellite image quality. Real Planetary Computer downloads work on the Windows workstation (`data/temporal_pilot` transferred to `shavak`; balanced full-year `data/temporal_pilot_v2` in progress), while P5000 GPU training on real temporal data is **not yet verified**. Do not treat generated smoke metrics as research results.
+This creates only temporary synthetic random arrays to check shape, gradient flow, preservation and evaluation. It cannot establish satellite image quality.
+
+## Verified `8 GB` VRAM Pilot Results (`data/temporal_pilot_v2`)
+
+Tested on `shavak` (Quadro P5000, hard-capped via `--max-vram-gb 8.0`) on the `data/temporal_pilot_v2` split (`train=68`, `val=68`, `test=23` on `west_bengal_fields`):
+
+| Model | Params | Val `cloud_PSNR` | Test `cloud_PSNR` ↑ | `cloud_MAE` ↓ | `cloud_SAM` (°) ↓ | `cloud_NDVI_Err` ↓ | Peak VRAM | Infer (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `nearest_clear_baseline` | 0 | — | 23.68 dB | 0.0525 | 14.15 | 0.2908 | — | — |
+| `dsen2_cr_lite` | 0.606 M | 25.40 dB | 25.24 dB | 0.0398 | 13.17 | 0.6702 | 0.782 GB | 28.7 |
+| `temporal_single` | 0.404 M | 25.10 dB | 25.85 dB | 0.0418 | **8.66** | **0.1372** | 0.794 GB | 18.9 |
+| `temporal_v1` | 0.404 M | 27.30 dB | 25.60 dB | 0.0434 | 9.13 | 0.1676 | 0.794 GB | 22.8 |
+| `temporal_v2` (`w=48`) | 0.936 M | **29.85 dB** | 25.91 dB | 0.0411 | 10.36 | 0.1858 | 1.232 GB | 31.8 |
+| **`uncrtaints_lite`** | **0.091 M** | 28.63 dB | **27.01 dB** | **0.0358** | 9.16 | 0.1507 | **0.622 GB** | **15.7** |
+
+*(Do not compare these 12-band constructed-occlusion metrics directly against 13-band `SEN12MS-CR` `V5` or full-season published papers. Also note `--model temporal_v2` and `--max-vram-gb 8.0` are supported in `train.py`, alongside [baselines.py](baselines.py) and [upload_hf.py](upload_hf.py).)*

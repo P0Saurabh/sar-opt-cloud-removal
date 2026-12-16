@@ -254,3 +254,24 @@ All experiments below are **proposed** on the balanced `41`-scene `ROIs1158_spri
 | **A2 (Pooled Attention)** | **Proposed** | `cloud_gated_v5` (`12` ep, no aug, `edge=0.0`) | Isolates `2×2` K/V pooling (`1024×256` vs `1024×1024`) vs `V4`. | Measured GPU VRAM (GB), ms/patch, PSNR/SSIM delta |
 | **A3 (Aug + Edge, 20 ep)** | **Proposed** | `cloud_gated_v5` (`20` ep, `--augment`, `--edge-weight 0.15`) | Tests whether longer training + synchronized flips + 13-band directional gradient loss reduces thick-cloud blur and improves `SAM`/`SSIM`. | Compare vs 12-ep `V5` and `V2` on same `split_manifest.json` |
 | **A4 (Component Ablations)** | **Proposed** | `V4` w/o `detail_gate`; `V4` w/o `change_logits`; `head_unc` calibration script | Separates SAR filtering from optical gating; measures Pearson $r$ and sparsification error between `head_unc` and `|pred - target|`. | Required before claiming calibrated uncertainty or modular attribution |
+
+---
+
+## 8. Multi-Temporal `8 GB` VRAM Pilot (`data/temporal_pilot_v2`, 12-Band L2A + 2-SAR)
+
+All models below were trained and evaluated on the **exact same geographically disjoint `data/temporal_pilot_v2` split** (`10/12` Indian AOIs completed with `--balanced-clouds` across `2025-01-01/2025-12-31`: `7` train AOIs = `68` patches, `2` val AOIs = `68` patches, `1` held-out test AOI `west_bengal_fields` = `23` patches; `256×256`, `bs=2`, **`--max-vram-gb 8.0`** hard cap on Quadro P5000). **Do not compare 12-band constructed-occlusion metrics directly against 13-band `SEN12MS-CR` (`V2`/`V5`) or full-season published papers.**
+
+| Model | Recipe / Params | Best Val `cloud_PSNR` (Ep) | Test `cloud_PSNR` ↑ | `cloud_MAE` ↓ | `cloud_SAM` (°) ↓ | `cloud_NDVI_Err` ↓ | Full `PSNR` ↑ | `SSIM` ↑ | Peak VRAM (GB) | Infer (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `nearest_clear_baseline` | Non-learned pixel copy (`0 M`) | — | 23.68 dB | 0.0525 | 14.15 | 0.2908 | 25.81 dB | 0.788 | — | — |
+| `dsen2_cr_lite` (Meraner 2020 style) | 12 ep, `0.606 M` | 25.40 dB (E12) | 25.24 dB | 0.0398 | 13.17 | 0.6702 | 27.37 dB | 0.825 | 0.782 | 28.7 |
+| `temporal_single` (`V1 --single-date`) | 12 ep, `0.404 M` | 25.10 dB (E12) | 25.85 dB | 0.0418 | **8.66** | **0.1372** | 27.99 dB | 0.841 | 0.794 | 18.9 |
+| `temporal_v1` (Ours V1, multi-date) | 12 ep, `0.404 M` | 27.30 dB (E12) | 25.60 dB | 0.0434 | 9.13 | 0.1676 | 27.73 dB | 0.846 | 0.794 | 22.8 |
+| `temporal_v2_compact` (Ours V2, `w=24`) | 12 ep, aug+cos, `0.24 M` | 29.84 dB (E01) | 25.67 dB | 0.0420 | 10.76 | 0.1845 | 27.81 dB | 0.840 | 0.662 | 17.8 |
+| `temporal_v2` (Ours V2, `w=48`) | 24 ep, aug+cos, `0.936 M` | **29.85 dB (E02)** | 25.91 dB | 0.0411 | 10.36 | 0.1858 | 28.05 dB | 0.844 | 1.232 | 31.8 |
+| **`uncrtaints_lite` (Ebel 2023 style)** | 12 ep, `0.091 M` | 28.63 dB (E11) | **27.01 dB** | **0.0358** | 9.16 | 0.1507 | **29.15 dB** | **0.860** | **0.622** | **15.7** |
+
+### Key Findings from the `8 GB` Pilot
+1. **Every model fits comfortably under `1.25 GB` VRAM** (well inside the `8.00 GB` cap) and runs in `15.7–31.8 ms` per `256×256` patch.
+2. **Multi-temporal beats non-learned & single-date baselines:** `uncrtaints_lite` (`27.01 dB`) beats `nearest_clear_baseline` by **`+3.33 dB`**, `dsen2_cr_lite` by **`+1.77 dB`**, and `temporal_single` by **`+1.16 dB`**.
+3. **Why `temporal_v2` won Val (`29.85 dB`) while `uncrtaints_lite` won Test (`27.01 dB`):** `temporal_v2` uses a direct weighted-context optical residual skip (`ctx_prior * available + head(x2)`), which recovers sharp roads/fields when context is clean (`29.29 dB` on Test `#3`, `78%` cloud) **but** inherits residual `SCL`-missed haze or seasonal crop changes when context frames have undetected cloud fringes (seen in `p5000_benchmark/outputs/temporal_8gb_summary/temporal_6way_showcase.png`). `UnCRtainTSLite` decodes learned features without copying `ctx_prior` directly, making it more robust to imperfect `SCL` masks on `west_bengal_fields`.

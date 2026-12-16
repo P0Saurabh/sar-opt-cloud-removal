@@ -51,14 +51,14 @@ def main():
         delta=np.array([(day(rows[i])-day(rows[t]))/max_gap for i in others],np.float32)
 
     m_name=cfg.get('model','temporal_v1')
-    w=cfg['width']
-    if m_name=='dsen2_cr_lite': model=DSen2CRLite(width=max(32,w*2)).to(device)
-    elif m_name=='uncrtaints_lite': model=UnCRtainTSLite(width=max(32,w)).to(device)
-    elif m_name=='temporal_v2': model=TemporalCloudNetV2(w).to(device)
-    elif m_name=='temporal_v3': model=TemporalCloudNetV3(w).to(device)
-    elif m_name=='temporal_v4': model=TemporalCloudNetV4(w).to(device)
-    elif m_name=='temporal_v5': model=TemporalCloudNetV5(w).to(device)
-    else: model=TemporalCloudNet(w).to(device)
+    mw=cfg['width']
+    if m_name=='dsen2_cr_lite': model=DSen2CRLite(width=max(32,mw*2)).to(device)
+    elif m_name=='uncrtaints_lite': model=UnCRtainTSLite(width=max(32,mw)).to(device)
+    elif m_name=='temporal_v2': model=TemporalCloudNetV2(mw).to(device)
+    elif m_name=='temporal_v3': model=TemporalCloudNetV3(mw).to(device)
+    elif m_name=='temporal_v4': model=TemporalCloudNetV4(mw).to(device)
+    elif m_name=='temporal_v5': model=TemporalCloudNetV5(mw).to(device)
+    else: model=TemporalCloudNet(mw).to(device)
     model.load_state_dict(ck['state']); model.eval()
     size=cfg['patch']; stride=max(1,size*3//4)
     if min(h,w)<size: p.error('Stored grid smaller than checkpoint tile')

@@ -9,7 +9,8 @@ from rasterio.transform import Affine
 import torch
 
 from .collect import BANDS
-from .train import TemporalCloudNet,day,load_frame,select_contexts
+from .baselines import DSen2CRLite, UnCRtainTSLite
+from .train import TemporalCloudNet,TemporalCloudNetV2,TemporalCloudNetV3,TemporalCloudNetV4,TemporalCloudNetV5,day,load_frame,select_contexts
 
 
 def main():
@@ -49,7 +50,15 @@ def main():
         context=np.stack([f['optical'] for f in ctx]).astype(np.float32)*valid
         delta=np.array([(day(rows[i])-day(rows[t]))/max_gap for i in others],np.float32)
 
-    model=TemporalCloudNet(cfg['width']).to(device)
+    m_name=cfg.get('model','temporal_v1')
+    w=cfg['width']
+    if m_name=='dsen2_cr_lite': model=DSen2CRLite(width=max(32,w*2)).to(device)
+    elif m_name=='uncrtaints_lite': model=UnCRtainTSLite(width=max(32,w)).to(device)
+    elif m_name=='temporal_v2': model=TemporalCloudNetV2(w).to(device)
+    elif m_name=='temporal_v3': model=TemporalCloudNetV3(w).to(device)
+    elif m_name=='temporal_v4': model=TemporalCloudNetV4(w).to(device)
+    elif m_name=='temporal_v5': model=TemporalCloudNetV5(w).to(device)
+    else: model=TemporalCloudNet(w).to(device)
     model.load_state_dict(ck['state']); model.eval()
     size=cfg['patch']; stride=max(1,size*3//4)
     if min(h,w)<size: p.error('Stored grid smaller than checkpoint tile')

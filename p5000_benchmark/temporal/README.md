@@ -88,6 +88,7 @@ Tested on `shavak` (Quadro P5000, hard-capped via `--max-vram-gb 8.0`) on the `d
 | `temporal_single` | 0.404 M | 25.10 dB | 25.85 dB | 0.0418 | **8.66** | **0.1372** | 0.794 GB | 18.9 |
 | `temporal_v1` | 0.404 M | 27.30 dB | 25.60 dB | 0.0434 | 9.13 | 0.1676 | 0.794 GB | 22.8 |
 | `temporal_v2` (`w=48`) | 0.936 M | **29.85 dB** | 25.91 dB | 0.0411 | 10.36 | 0.1858 | 1.232 GB | 31.8 |
-| **`uncrtaints_lite`** | **0.091 M** | 28.63 dB | **27.01 dB** | **0.0358** | 9.16 | 0.1507 | **0.622 GB** | **15.7** |
+| `uncrtaints_lite` | **0.091 M** | 28.63 dB | 27.01 dB | 0.0358 | 9.16 | 0.1507 | **0.622 GB** | 15.7 |
+| **`temporal_v4` + `skip_res` (`12 GB` cap)** | 0.24 M | 29.26 dB | **27.77 dB** | **0.0321** | **7.70** | **0.1246** | 0.696 GB | **9.56** |
 
-*(Do not compare these 12-band constructed-occlusion metrics directly against 13-band `SEN12MS-CR` `V5` or full-season published papers. Also note `--model temporal_v2` and `--max-vram-gb 8.0` are supported in `train.py`, alongside [baselines.py](baselines.py) and [upload_hf.py](upload_hf.py).)*
+*(Do not compare these 12-band constructed-occlusion metrics directly against 13-band `SEN12MS-CR` `V5` or full-season published papers. Default `--max-vram-gb` is `12.0` in `train.py`; `predict.py` supports `temporal_v1`–`temporal_v5`, `dsen2_cr_lite`, and `uncrtaints_lite`.)*

@@ -93,6 +93,11 @@ class TemporalDataset(Dataset):
         observed=np.where(cloud,donor['optical'][sl],truth).astype(np.float32)
         frames=[load_frame(path) for path in cp]
         valid=np.stack([f['clear'][sl] for f in frames])[:,None]
+        if getattr(self,'context_erode',0)>0:
+            k=2*self.context_erode+1
+            vt=torch.from_numpy(valid.astype(np.float32))
+            vt=1.0-F.max_pool2d(1.0-vt,k,stride=1,padding=self.context_erode)
+            valid=vt.numpy()>0.5
         context=np.stack([f['optical'][sl] for f in frames]).astype(np.float32)*valid
         return dict(observed=observed,cloud=cloud.astype(np.float32),target_valid=target_valid,truth=truth,
                     sar=target['sar'][sl].astype(np.float32),context=context,
@@ -164,6 +169,139 @@ class TemporalCloudNetV2(nn.Module):
         x2=self.up2(torch.cat((F.interpolate(y2,size=x.shape[-2:],mode='bilinear',align_corners=False),x),1))
         raw=ctx_prior*available+self.head(x2)
         pred=raw+(raw.clamp(0,1)-raw).detach()
+        return observed*(1-cloud)+pred*cloud
+
+
+class SEBlock(nn.Module):
+    def __init__(self,ch,r=8):
+        super().__init__()
+        m=max(4,ch//r)
+        self.fc=nn.Sequential(nn.AdaptiveAvgPool2d(1),nn.Conv2d(ch,m,1),nn.SiLU(),nn.Conv2d(m,ch,1),nn.Sigmoid())
+    def forward(self,x): return x*self.fc(x)
+
+
+class TemporalCloudNetV3(nn.Module):
+    """Target-conditioned Q-K temporal weighting + SE U-Net + learned soft context blend."""
+    def __init__(self,width=32):
+        super().__init__()
+        self.q_enc=block(15,width)   # masked_obs(12) + clear_mask(1) + sar(2)
+        self.k_enc=block(16,width)   # ctx_opt(12) + valid(1) + sar(2) + gap(1)
+        self.q_proj=nn.Conv2d(width,width,1); self.k_proj=nn.Conv2d(width,width,1)
+        self.scale=width**-0.5
+        self.fuse=block(width*2+2+1,width); self.down=block(width,width*2)
+        self.bottleneck=nn.Sequential(block(width*2,width*3),nn.Dropout2d(0.1))
+        self.up1=nn.Sequential(block(width*5,width*2),SEBlock(width*2))
+        self.up2=nn.Sequential(block(width*3,width),SEBlock(width))
+        self.skip_res=nn.Sequential(nn.Conv2d(width,width,3,padding=1),nn.SiLU())
+        self.head=nn.Conv2d(width,12,1)
+        self.alpha_head=nn.Sequential(nn.Conv2d(width,1,3,padding=1),nn.Sigmoid())
+
+    def forward(self, observed,cloud,sar,context,valid,delta):
+        b,t,c,h,w=context.shape
+        q_feat=self.q_enc(torch.cat((observed*(1-cloud),1-cloud,sar),dim=1))
+        sar_rep=sar.unsqueeze(1).expand(-1,t,-1,-1,-1)
+        gaps=delta[:,:,None,None,None].expand(-1,-1,1,h,w)
+        k_flat=self.k_enc(torch.cat((context*valid,valid,sar_rep,gaps),dim=2).reshape(b*t,16,h,w))
+        k_feat=k_flat.reshape(b,t,-1,h,w)
+        q=self.q_proj(q_feat).unsqueeze(1); k=self.k_proj(k_flat).reshape(b,t,-1,h,w)
+        logits=(q*k).sum(dim=2,keepdim=True)*self.scale-2*gaps.abs()
+        weights=torch.softmax(logits.masked_fill(valid==0,-1e4),dim=1)*valid
+        weights=weights/weights.sum(1,keepdim=True).clamp_min(1e-6)
+        ctx_feat=(k_feat*weights).sum(1)
+        ctx_prior=(context*weights).sum(1)
+        available=valid.amax(1)
+        x=self.fuse(torch.cat((q_feat,ctx_feat,sar,available),dim=1))
+        y=self.down(F.avg_pool2d(x,2)); z=self.bottleneck(F.avg_pool2d(y,2))
+        y2=self.up1(torch.cat((F.interpolate(z,size=y.shape[-2:],mode='bilinear',align_corners=False),y),1))
+        x2=self.up2(torch.cat((F.interpolate(y2,size=x.shape[-2:],mode='bilinear',align_corners=False),x),1))
+        net_pred=torch.sigmoid(self.head(x2))
+        alpha=self.alpha_head(x2)*available
+        pred=alpha*ctx_prior+(1-alpha)*net_pred
+        return observed*(1-cloud)+pred*cloud
+
+
+class TemporalCloudNetV4(nn.Module):
+    """Target-conditioned Q-K weighting + multi-scale SE U-Net (no raw ctx_prior shortcut)."""
+    def __init__(self,width=24):
+        super().__init__()
+        self.q_enc=block(15,width)   # masked_obs(12) + clear_mask(1) + sar(2)
+        self.k_enc=block(16,width)   # ctx_opt(12) + valid(1) + sar(2) + gap(1)
+        self.q_proj=nn.Conv2d(width,width,1); self.k_proj=nn.Conv2d(width,width,1)
+        self.scale=width**-0.5
+        self.fuse=block(width*2+2+1,width); self.down=block(width,width*2)
+        self.bottleneck=nn.Sequential(block(width*2,width*3),nn.Dropout2d(0.05))
+        self.up1=nn.Sequential(block(width*5,width*2),SEBlock(width*2))
+        self.up2=nn.Sequential(block(width*3,width),SEBlock(width))
+        self.skip_res=nn.Sequential(nn.Conv2d(width,width,3,padding=1),nn.SiLU())
+        self.head=nn.Conv2d(width,12,1)
+
+    def forward(self, observed,cloud,sar,context,valid,delta):
+        b,t,c,h,w=context.shape
+        q_feat=self.q_enc(torch.cat((observed*(1-cloud),1-cloud,sar),dim=1))
+        sar_rep=sar.unsqueeze(1).expand(-1,t,-1,-1,-1)
+        gaps=delta[:,:,None,None,None].expand(-1,-1,1,h,w)
+        k_flat=self.k_enc(torch.cat((context*valid,valid,sar_rep,gaps),dim=2).reshape(b*t,16,h,w))
+        k_feat=k_flat.reshape(b,t,-1,h,w)
+        q=self.q_proj(q_feat).unsqueeze(1); k=self.k_proj(k_flat).reshape(b,t,-1,h,w)
+        logits=(q*k).sum(dim=2,keepdim=True)*self.scale-2*gaps.abs()
+        weights=torch.softmax(logits.masked_fill(valid==0,-1e4),dim=1)*valid
+        weights=weights/weights.sum(1,keepdim=True).clamp_min(1e-6)
+        ctx_feat=(k_feat*weights).sum(1)
+        available=valid.amax(1)
+        x=self.fuse(torch.cat((q_feat,ctx_feat,sar,available),dim=1))
+        y=self.down(F.avg_pool2d(x,2)); z=self.bottleneck(F.avg_pool2d(y,2))
+        y2=self.up1(torch.cat((F.interpolate(z,size=y.shape[-2:],mode='bilinear',align_corners=False),y),1))
+        x2=self.up2(torch.cat((F.interpolate(y2,size=x.shape[-2:],mode='bilinear',align_corners=False),x),1))
+        pred=torch.sigmoid(self.head(x2+0.2*self.skip_res(x)))
+        return observed*(1-cloud)+pred*cloud
+
+
+class TemporalCloudNetV5(nn.Module):
+    """Full-resolution Q-K temporal fusion + SE-ResNet decoder (no downsampling blur)."""
+    def __init__(self,width=28):
+        super().__init__()
+        self.q_enc=nn.Sequential(
+            nn.Conv2d(15,width,3,padding=1),nn.GroupNorm(4,width),nn.GELU(),
+            nn.Conv2d(width,width,3,padding=1),nn.GroupNorm(4,width),nn.GELU(),
+        )
+        self.k_enc=nn.Sequential(
+            nn.Conv2d(16,width,3,padding=1),nn.GroupNorm(4,width),nn.GELU(),
+            nn.Conv2d(width,width,3,padding=1),nn.GroupNorm(4,width),nn.GELU(),
+        )
+        self.q_proj=nn.Conv2d(width,width,1); self.k_proj=nn.Conv2d(width,width,1)
+        self.scale=width**-0.5
+        self.fuse=nn.Sequential(
+            nn.Conv2d(width*2+3,width,3,padding=1),nn.GroupNorm(4,width),nn.GELU(),
+        )
+        self.res=nn.Sequential(
+            nn.Conv2d(width,width,3,padding=1),nn.GELU(),nn.Conv2d(width,width,3,padding=1),SEBlock(width),
+        )
+        self.res2=nn.Sequential(
+            nn.Conv2d(width,width,3,padding=1),nn.GELU(),nn.Conv2d(width,width,3,padding=1),SEBlock(width),
+        )
+        self.res3=nn.Sequential(
+            nn.Conv2d(width,width,3,padding=1),nn.GELU(),nn.Conv2d(width,width,3,padding=1),SEBlock(width),
+        )
+        self.head=nn.Conv2d(width,12,1)
+
+    def forward(self, observed,cloud,sar,context,valid,delta):
+        b,t,c,h,w=context.shape
+        q_feat=self.q_enc(torch.cat((observed*(1-cloud),1-cloud,sar),dim=1))
+        sar_rep=sar.unsqueeze(1).expand(-1,t,-1,-1,-1)
+        gaps=delta[:,:,None,None,None].expand(-1,-1,1,h,w)
+        k_flat=self.k_enc(torch.cat((context*valid,valid,sar_rep,gaps),dim=2).reshape(b*t,16,h,w))
+        k_feat=k_flat.reshape(b,t,-1,h,w)
+        q=self.q_proj(q_feat).unsqueeze(1); k=self.k_proj(k_flat).reshape(b,t,-1,h,w)
+        logits=(q*k).sum(dim=2,keepdim=True)*self.scale-2*gaps.abs()
+        weights=torch.softmax(logits.masked_fill(valid==0,-1e4),dim=1)*valid
+        weights=weights/weights.sum(1,keepdim=True).clamp_min(1e-6)
+        ctx_feat=(k_feat*weights).sum(1)
+        available=valid.amax(1)
+        x=self.fuse(torch.cat((q_feat,ctx_feat,sar,available),dim=1))
+        x=x+0.1*self.res(x)
+        x=x+0.1*self.res2(x)
+        x=x+0.1*self.res3(x)
+        pred=torch.sigmoid(self.head(x))
         return observed*(1-cloud)+pred*cloud
 
 
@@ -267,13 +405,15 @@ def run(model,loader,device,optimizer=None,single=False,baseline=False,augment=F
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--data',default='data/temporal_pilot'); p.add_argument('--out',required=True)
-    p.add_argument('--model',default='temporal_v1',choices=('temporal_v1','temporal_v2','dsen2_cr_lite','uncrtaints_lite'))
+    p.add_argument('--model',default='temporal_v1',choices=('temporal_v1','temporal_v2','temporal_v3','temporal_v4','temporal_v5','dsen2_cr_lite','uncrtaints_lite'))
     p.add_argument('--epochs',type=int,default=12); p.add_argument('--batch-size',type=int,default=2)
     p.add_argument('--workers',type=int,default=2); p.add_argument('--width',type=int,default=32)
     p.add_argument('--patch',type=int,default=256); p.add_argument('--lr',type=float,default=3e-4)
+    p.add_argument('--weight-decay',type=float,default=1e-2)
+    p.add_argument('--context-erode',type=int,default=0,help='Erode context clear masks by N px to drop cloud-edge haze')
     p.add_argument('--max-gap',type=float,default=45); p.add_argument('--contexts',type=int,default=2)
     p.add_argument('--min-target-valid',type=float,default=0.90)
-    p.add_argument('--max-vram-gb',type=float,default=8.0,help='Hard CUDA VRAM cap in GB (<=0 disables)')
+    p.add_argument('--max-vram-gb',type=float,default=12.0,help='Hard CUDA VRAM cap in GB (<=0 disables)')
     p.add_argument('--seed',type=int,default=42); p.add_argument('--single-date',action='store_true')
     p.add_argument('--augment',action='store_true',help='Random synchronized H/V flips during training')
     p.add_argument('--cosine',action='store_true',help='Use CosineAnnealingLR scheduler')
@@ -289,6 +429,7 @@ def main():
         torch.cuda.reset_peak_memory_stats(0)
         print(f'CUDA VRAM cap: {a.max_vram_gb:.2f} GB / {total_gb:.2f} GB (fraction={frac:.4f})',flush=True)
     sets={s:TemporalDataset(a.data,s,a.patch,a.max_gap,a.contexts,a.min_target_valid) for s in ('train','val','test')}
+    sets['train'].context_erode=a.context_erode
     areas={s:{r[0] for r in ds.samples} for s,ds in sets.items()}
     if any(areas[s]&areas[t] for s,t in [('train','val'),('train','test'),('val','test')]): raise ValueError('AOI leakage')
     loaders={s:DataLoader(ds,batch_size=a.batch_size,shuffle=s=='train',num_workers=a.workers,pin_memory=device.type=='cuda') for s,ds in sets.items()}
@@ -301,9 +442,15 @@ def main():
         model=UnCRtainTSLite(width=max(32,a.width)).to(device)
     elif a.model=='temporal_v2':
         model=TemporalCloudNetV2(a.width).to(device)
+    elif a.model=='temporal_v3':
+        model=TemporalCloudNetV3(a.width).to(device)
+    elif a.model=='temporal_v4':
+        model=TemporalCloudNetV4(a.width).to(device)
+    elif a.model=='temporal_v5':
+        model=TemporalCloudNetV5(a.width).to(device)
     else:
         model=TemporalCloudNet(a.width).to(device)
-    opt=torch.optim.AdamW(model.parameters(),lr=a.lr)
+    opt=torch.optim.AdamW(model.parameters(),lr=a.lr,weight_decay=a.weight_decay)
     sched=torch.optim.lr_scheduler.CosineAnnealingLR(opt,T_max=a.epochs,eta_min=a.lr*0.03) if a.cosine else None
     config=vars(a)|{'device':str(device),'bands':list(BANDS),'counts':{s:len(ds) for s,ds in sets.items()},'areas':{s:sorted(v) for s,v in areas.items()}}
     start_ep=0; best=-float('inf'); history=[]

@@ -269,7 +269,8 @@ All models below were trained and evaluated on the **exact same geographically d
 | `temporal_v1` (Ours V1, multi-date) | 12 ep, `0.404 M` | 27.30 dB (E12) | 25.60 dB | 0.0434 | 9.13 | 0.1676 | 27.73 dB | 0.846 | 0.794 | 22.8 |
 | `temporal_v2_compact` (Ours V2, `w=24`) | 12 ep, aug+cos, `0.24 M` | 29.84 dB (E01) | 25.67 dB | 0.0420 | 10.76 | 0.1845 | 27.81 dB | 0.840 | 0.662 | 17.8 |
 | `temporal_v2` (Ours V2, `w=48`) | 24 ep, aug+cos, `0.936 M` | **29.85 dB (E02)** | 25.91 dB | 0.0411 | 10.36 | 0.1858 | 28.05 dB | 0.844 | 1.232 | 31.8 |
-| **`uncrtaints_lite` (Ebel 2023 style)** | 12 ep, `0.091 M` | 28.63 dB (E11) | **27.01 dB** | **0.0358** | 9.16 | 0.1507 | **29.15 dB** | **0.860** | **0.622** | **15.7** |
+| `uncrtaints_lite` (Ebel 2023 style) | 12 ep, `0.091 M` | 28.63 dB (E11) | 27.01 dB | 0.0358 | 9.16 | 0.1507 | 29.15 dB | 0.860 | **0.622** | 15.7 |
+| **`temporal_v4` + `skip_res` (`12 GB` cap)** | 28 ep, `w=24`, erode=2, aug+cos, `0.24 M` | 29.26 dB (E26) | **27.77 dB** | **0.0321** | **7.70** | **0.1246** | **29.91 dB** | **0.869** | 0.696 | **9.56** |
 
 ### Key Findings from the `8 GB` Pilot
 1. **Every model fits comfortably under `1.25 GB` VRAM** (well inside the `8.00 GB` cap) and runs in `15.7–31.8 ms` per `256×256` patch.

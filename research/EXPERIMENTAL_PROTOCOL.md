@@ -1,5 +1,9 @@
 # Experimental & Ablation Protocol (Quadro P5000 — 12 GB VRAM Cap)
 
+## Temporal protocol
+
+Train the temporal model and its single-date ablation on the same geographic splits and sample manifests with identical settings. Evaluate cloud-only PSNR and MAE on held-out locations after selecting each checkpoint on validation data. Real-cloud inference uses genuinely cloudy target observations. Any nearby clear reference is an approximate target, and its date should be withheld from the model context when scoring. See the [pilot workflow](../p5000_benchmark/temporal/README.md).
+
 The 12 GiB cap in this historical protocol belongs to earlier experiments. The December 15 V5 run uses the balanced split and a 14 GiB cap. See the [current protocol and run status](../docs/experiments.md).
 
 This document defines the standardized evaluation rules, ablation matrix, and acceptance criteria for the **SEN12MS-CR (`ROIs1158_spring`)** small-data benchmark.

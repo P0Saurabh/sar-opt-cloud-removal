@@ -1,5 +1,7 @@
 # Cloud Removal & SAR-Optical Fusion Research Papers & Technical Docs
 
+The current research extension tests whether additional optical dates improve masked-region reconstruction. See the [pilot workflow](../p5000_benchmark/temporal/README.md) and [evidence ledger](../docs/experiments.md#multi-temporal-pilot-evidence).
+
 Use the [experiment ledger](../docs/experiments.md) for current V5 and V2 run status, historical scope, and measured results. The [architecture guide](../docs/architecture.md) covers the latest implementation.
 
 This directory contains open-access PDFs for the SEN12MS-CR dataset and benchmarked cloud removal architectures, plus technical R&D documentation for multimodal SAR–optical cloud removal.

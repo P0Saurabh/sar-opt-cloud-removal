@@ -1,5 +1,9 @@
 # Technical R&D Master Report: Multimodal Generative Cloud Removal for Sentinel-2 Satellite Imagery
 
+## Multi-temporal research extension
+
+The pilot tests whether two neighboring Sentinel-2 acquisitions improve recovery under heavy cloud cover when paired with target-date radar. It uses controlled occlusion for measurable same-date targets and geographic holdouts for generalization. The [pilot guide](../p5000_benchmark/temporal/README.md) documents acquisition and inference, and the [ledger](../docs/experiments.md#multi-temporal-pilot-evidence) tracks verified results.
+
 This report records the project design history. Use the [architecture guide](../docs/architecture.md) and [experiment ledger](../docs/experiments.md) for the V5 implementation and latest evidence.
 
 **Project:** Multimodal Generative Cloud Removal for Sentinel-2 Satellite Imagery (`SEN12MS-CR`)  

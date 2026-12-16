@@ -1,5 +1,9 @@
 # P5000 Small-Data Benchmark Pipeline (`ROIs1158_spring`)
 
+## Temporal pilot
+
+The [temporal pilot](temporal/README.md) collects multi-date Sentinel observations, trains a context-aware model and a matched single-date ablation, and exports a GeoTIFF. The [experiment ledger](../docs/experiments.md) records verified V5 results and the current temporal pilot status.
+
 The balanced V5 GPU run started on Shavak. For the current run settings, overnight V2 queue, and historical comparison limits, see the [runbook](../docs/reproduction.md#overnight-v2-after-v5) and [experiment ledger](../docs/experiments.md).
 
 Lightweight PyTorch pipeline tuned for a **16 GB NVIDIA Quadro P5000** to train, evaluate, and compare progressive cloud-removal models on a small subset of `SEN12MS-CR` (`ROIs1158_spring`) against the 13 published benchmark methods.

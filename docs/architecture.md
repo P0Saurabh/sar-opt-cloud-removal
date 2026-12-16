@@ -1,5 +1,9 @@
 # Architecture & Data Flow (`V2` → `V4` → `V5`)
 
+## Multi-temporal reconstruction
+
+The pilot uses 12 Sentinel-2 L2A bands, target-date Sentinel-1 VV/VH, and two neighboring optical dates with cloud masks and signed date gaps. A shared optical encoder and **per-pixel scalar temporal weighting** (`Conv2d(width, 1, 1) - 2*|delta|` + masked `softmax`) select usable observations. The decoder combines those features with radar and copies trusted target-date clear pixels into the output. Training uses cloudy-region reflectance, spectral, NDVI, and interior edge losses. The predictor writes a georeferenced 12-band reflectance GeoTIFF. See the [temporal implementation and usage](../p5000_benchmark/temporal/README.md).
+
 This document describes the exact neural architectures, tensor shapes, loss functions, and inference outputs implemented in [p5000_benchmark/models.py](../p5000_benchmark/models.py), [p5000_benchmark/dataset.py](../p5000_benchmark/dataset.py), [p5000_benchmark/run_benchmark.py](../p5000_benchmark/run_benchmark.py), and [p5000_benchmark/live_satellite_inference.py](../p5000_benchmark/live_satellite_inference.py).
 
 ---
@@ -94,7 +98,7 @@ flowchart TB
 | Stage | Module / Operation | Output Tensor Shape | Notes |
 |---|---|---|---|
 | **Inputs** | `s2_cloudy`, `s1` | `(B, 13, 256, 256)`, `(B, 2, 256, 256)` | Normalized `[0, 1]` |
-| **SAR Local/Detail** | `local = avg_pool2d(s1, 3, s=1, p=1)`, `detail = s1 - local` | `(B, 2, 256, 256)` | High/low spatial split |
+| **SAR Local/Detail** | `local = avg_pool2d(s1, 3, s=1, p=1, count_include_pad=False)`, `detail = s1 - local` | `(B, 2, 256, 256)` | High/low spatial split |
 | **SAR Detail Gate** | `detail_gate(cat([local, \|detail\|]))` (`Conv 4→12→2`, Sigmoid) | `(B, 2, 256, 256)` | `radar = local + retain * detail` |
 | **Optical Enc 1** | `opt1 = ResConvBlock(13, 48)` (`GroupNorm(8) + SiLU`) | `(B, 48, 256, 256)` | Modality-specific features |
 | **Correction Gate** | `change_logits(cat([opt1, s2_cloudy]))` (`Conv 61→16→1`) | `(B, 1, 256, 256)` | `strength = 0.1 + 0.9 * sigmoid(logits)` |

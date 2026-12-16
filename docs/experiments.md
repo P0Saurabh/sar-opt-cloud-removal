@@ -1,5 +1,20 @@
 # Experimental Protocol, Evidence Ledger & Ablation Plan
 
+## Multi-temporal pilot evidence
+
+| Item | Status |
+|---|---|
+| Collection plan | 12 geographically disjoint locations, with 8 train, 2 validation, and 2 test AOIs |
+| Observation budget | Up to 16 dates per AOI and 192 across the pilot, with a four-date minimum to write an AOI manifest |
+| Controlled evaluation | Transplant real cloud pixels onto clear acquisitions. The clear acquisition and cloud donor are excluded from the temporal context |
+| Matched ablation | Train with and without the two context dates on the same sample manifests. Select checkpoints using validation cloud-only PSNR |
+| Offline verification | Synthetic fixtures exercised CPU training, clear-pixel preservation, metrics, and GeoTIFF export. Calibration checks covered both sides of processing baseline 04.00 |
+| Real-satellite results | Pending collection, alignment inspection, and P5000 runs |
+
+Run the [dataset validator](../p5000_benchmark/temporal/README.md#verify-and-transfer-the-dataset) to record actual usable sample counts per location before the paired training runs. Collection counts measure observation dates. Training counts measure eligible target, cloud donor, context, and patch combinations.
+
+The V5 results below use the SEN12MS-CR benchmark. Any scores from the temporal pilot will use a different test population and 12-band inputs. Use the [temporal pilot guide](../p5000_benchmark/temporal/README.md) to reproduce the matched comparison.
+
 This document audits every recorded run in the repository, documents the exact dataset and evaluation protocol, reconciles discrepancies across logs and tables, and outlines proposed ablations.
 
 ---

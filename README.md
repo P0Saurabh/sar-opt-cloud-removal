@@ -2,6 +2,10 @@
 
 Reconstructs cloud-free **13-band Sentinel-2** surface reflectance (`[0, 1]` scaled from `0–10,000`) and a **per-pixel reconstruction-error map** from cloudy Sentinel-2 imagery plus cloud-penetrating **Sentinel-1 C-band SAR (VV/VH)**, with export to a **13-band `uint16` GeoTIFF** and a display-only **enhanced RGB PNG**. Built for single-GPU training on a **16 GB NVIDIA Quadro P5000** (`shavak`).
 
+## Multi-temporal pilot
+
+The [temporal pilot guide](p5000_benchmark/temporal/README.md) covers local collection, training on Shavak, and GeoTIFF export. Start with up to 16 paired observation dates in Telangana. The full pilot spans 12 locations and up to 192 paired observations. Successful offline tests cover training and export. Live collection and P5000 results are pending.
+
 > **Strongest verified GPU results (separate splits—do not mix):**
 > - **Balanced 41-scene split (`1,500` test patches, `250`/scene across 6 held-out scenes, identical `split_manifest.json`, HF commit `66b10e0819b2f4ce8a146d944f8d15eb841f6efd`):**
 >   - **`CloudGatedV5` (`v5_edge_full41`, `4.90 M` params, `20` ep, `--augment`, `--edge-weight 0.15`):** **`28.95 dB` PSNR**, **`0.868` SSIM**, **`8.132°` SAM**, **`0.0285` MAE**, **`0.1201` NDVI Err**, **`11.45 GB` peak VRAM**, **`21.2 ms`/patch**.

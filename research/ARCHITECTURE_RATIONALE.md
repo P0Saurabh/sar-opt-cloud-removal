@@ -1,5 +1,7 @@
 # Architecture Rationale, Diagrams & Part-by-Part Deep Dive
 
+The [temporal architecture](../docs/architecture.md#multi-temporal-reconstruction) extends the input to two neighboring dates and uses per-pixel visibility and date gaps in temporal attention. The pilot tests the effect of those extra observations with a matched single-date ablation.
+
 Sections 1–5 record the V1–V3 design history. The [current architecture guide](../docs/architecture.md) documents V4/V5, the reconstruction-error head, and the exact loss weights.
 **Project:** Multimodal SAR–Optical Cloud Removal for Sentinel-2 Satellite Imagery (`SEN12MS-CR`)  
 **Benchmark Dataset:** SEN12MS-CR (`ROIs1158_spring` small-data validation on NVIDIA Quadro P5000, 12 GB VRAM cap)

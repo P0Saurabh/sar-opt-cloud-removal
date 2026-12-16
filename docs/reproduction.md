@@ -1,5 +1,22 @@
 # Reproduction & Operational Runbook
 
+## Download the multi-temporal pilot on Windows
+
+Run from the repository root in PowerShell. Start with Telangana to verify access and calibration.
+
+```powershell
+.\.venv\Scripts\python.exe -m p5000_benchmark.temporal.collect --area telangana_fields --out data/temporal_pilot
+```
+
+Check for `data/temporal_pilot/telangana_fields/manifest.json` and its `.npz` files. The manifest requires at least four usable paired dates. The collector reads Sentinel-2 processing-baseline metadata when band calibration is absent. Then collect and validate the full pilot:
+
+```powershell
+.\.venv\Scripts\python.exe -m p5000_benchmark.temporal.collect --out data/temporal_pilot --dates "2025-06-01/2025-09-30" --size 768 --max-dates 16
+.\.venv\Scripts\python.exe -m p5000_benchmark.temporal.validate --data data/temporal_pilot
+```
+
+Completed locations with the same settings are skipped. After validation passes, copy `data/temporal_pilot` to the project on Shavak and run the same validation module there before training. The [temporal pilot guide](../p5000_benchmark/temporal/README.md#verify-and-transfer-the-dataset) covers checks, training, and output files.
+
 This guide provides copy-paste commands verified against [p5000_benchmark/run_benchmark.py](../p5000_benchmark/run_benchmark.py), [p5000_benchmark/dataset.py](../p5000_benchmark/dataset.py), [p5000_benchmark/live_satellite_inference.py](../p5000_benchmark/live_satellite_inference.py), and [p5000_benchmark/remote_setup_and_train.sh](../p5000_benchmark/remote_setup_and_train.sh). Machine-specific paths use placeholders (`<PROJECT_ROOT>`, `<DATA_DIR>`, `<REMOTE_USER>@<P5000_HOST>`).
 
 ---

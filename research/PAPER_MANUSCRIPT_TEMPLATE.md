@@ -1,5 +1,7 @@
 # SAR-Assisted Multispectral Cloud Removal on SEN12MS-CR
 
+**Follow-up study.** The [temporal pilot](../p5000_benchmark/temporal/README.md) investigates the effect of additional Sentinel-2 acquisitions. Keep its sample counts and results scoped to the temporal protocol and report findings once the real-data runs are verified.
+
 **Authors:** `[Author 1]`, `[Author 2]`, `[Author 3]`  
 **Target Venues:** IEEE Transactions on Geoscience and Remote Sensing (TGRS) / ISPRS Journal of Photogrammetry and Remote Sensing / CVPR EarthVision  
 

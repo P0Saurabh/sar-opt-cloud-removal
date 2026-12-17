@@ -308,8 +308,8 @@ Because the standard frozen test split had **`99.86%`** combined context coverag
 
 ---
 
-### 9.3 Context-Dropout & Expanded Monsoon Training (`v4_w48_ctxdrop` → `v4_w48_expanded_v2`, `8.0 GB` Cap)
-Following the persistent-cloud discovery, we ran controlled `8.0 GB`-capped experiments on `shavak` and evaluated on both the standard clear-context split (`test=39`) and `data/persistent_cloud_eval` (`n=109` real monsoon patches with `≥10%` all-dates-obscured overlap via [eval_persistent.py](../p5000_benchmark/temporal/eval_persistent.py)):
+### 9.3 Context-Dropout & Expanded Monsoon Training (`v4_w48_ctxdrop` → `v4_w48_expanded_v3`, `3.5–8.0 GB` Cap)
+Following the persistent-cloud discovery, we ran controlled `context-dropout=0.5` scaling experiments on `shavak` and evaluated on both the standard clear-context split (`test=39`) and `data/persistent_cloud_eval` (`n=109` real monsoon patches with `≥10%` all-dates-obscured overlap via [eval_persistent.py](../p5000_benchmark/temporal/eval_persistent.py)):
 
 | Run | Train Patches (AOIs) | Ep | Std `cloud_PSNR` ↑ | Std `SAM` ↓ | Std `NDVI_Err` ↓ | Persist `both_hidden` (`n=109`) PSNR ↑ | Persist `both_hidden` SAM ↓ | Persist `both_hidden` NDVI ↓ | Persist `ctx_visible` (`n=41`) PSNR ↑ |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -317,14 +317,15 @@ Following the persistent-cloud discovery, we ran controlled `8.0 GB`-capped expe
 | `v4_w48` *(no dropout)* | 340 (9) | 20 | 28.29 dB | 6.65° | 0.1190 | 24.28 dB | 14.89° | 0.2440 | 24.01 dB |
 | `v4_w48_ctxdrop` (`--context-dropout 0.5`) | 340 (9) | 20 | 28.68 dB | 6.20° | 0.1009 | 24.56 dB | 13.45° | 0.1568 | 25.03 dB |
 | `v4_w48_expanded_ctxdrop` | 480 (11) | 25 | 28.78 dB | 6.08° | 0.1044 | 24.75 dB | 13.42° | 0.1796 | 24.42 dB |
-| **`v4_w48_expanded_v2` *(Best Temporal)*** | **657 (13)** | **40** | **29.29 dB** | **5.70°** | **0.0878** | **26.12 dB** | **11.48°** | **0.1486** | **25.45 dB** |
+| `v4_w48_expanded_v2` | 657 (13) | 40 | 29.29 dB | 5.70° | **0.0878** | 26.12 dB | 11.48° | 0.1486 | 25.45 dB |
+| **`v4_w48_expanded_v3` *(Best Temporal)*** | **1,027 (16)** | **50** | **29.32 dB** | **5.52°** | 0.0912 | **26.57 dB** | **10.12°** | **0.1381** | **26.04 dB** |
 
-- **New monsoon training AOIs added (`shavak` → synced locally):** `tripura_monsoon_train`, `mizoram_hills_train`, `nagaland_monsoon_train`, `goa_coast_train` (plus `konaseema_delta_train`, `sikkim_monsoon_train`, `uttarakhand_foothills_train` collected for further scaling).
-- **`v4_w48_expanded_v2` (`1.306 GB` train peak VRAM) beats every baseline on both benchmarks:** **`+1.00 dB`** over `v4_w48` on standard test (`29.29` vs `28.29 dB`, `cloud_interior_SSIM = 0.8539`, `SSIM = 0.9106`), and **`+1.84 dB`** over `v4_w48` / **`+1.42 dB`** over `v4_no_temporal` on `both_hidden` persistent-cloud pixels (`26.12 dB`). Archived on Hugging Face (`0ed0401cf9e03ab4dd7f6c150623205245484355` & `695e331621bd9b7ea599a6704ae5390803e34524`).
+- **New monsoon training AOIs added (`shavak` → synced locally):** `tripura_monsoon_train`, `mizoram_hills_train`, `nagaland_monsoon_train`, `goa_coast_train`, `konaseema_delta_train`, `sikkim_monsoon_train`, and `uttarakhand_foothills_train`.
+- **`v4_w48_expanded_v3` (`1.306 GB` train peak VRAM, best val Ep 44/47 `33.12 dB`) beats every prior temporal model across both benchmarks:** **`+1.03 dB`** over `v4_w48` on standard test (`29.32` vs `28.29 dB`, `cloud_interior_SSIM = 0.8678`, `SSIM = 0.9192`), and **`+2.29 dB`** over `v4_w48` / **`+1.87 dB`** over `v4_no_temporal` on `both_hidden` persistent-cloud pixels (`26.57 dB`, `all_cloudy = 26.71 dB`). Archived on Hugging Face (`24da9d02cba3f0e11a02aaeaa9d225c7896b4cc6` & `ee39b7a3ab87549f6ad5967dc3f59e29557a1e21`).
 
 ---
 
 ## 10. Next-Step Submission & Research Plan
 
 1. **Freeze `CloudGatedV5` as the submission & demo model:** Keep the `28.95 dB` balanced 41-scene checkpoint as the final single-date deliverable, backed by the matched `V4` (`28.18 dB`) → `V5` (`28.95 dB`, `+0.77 dB`) pooled-attention ablation.
-2. **Freeze `TemporalCloudNetV4` (`v4_w48_expanded_v2`, `29.29 dB` / `26.12 dB` persistent) as the current best multi-temporal checkpoint** (archived on Hugging Face and synced locally).
+2. **Freeze `TemporalCloudNetV4` (`v4_w48_expanded_v3`, `29.32 dB` std / `26.57 dB` persistent) as the final multi-temporal checkpoint** (archived on Hugging Face and synced locally).

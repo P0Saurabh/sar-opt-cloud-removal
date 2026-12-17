@@ -5,8 +5,8 @@ Reconstructs cloud-free **Sentinel-2** surface reflectance and per-pixel uncerta
 > **Two Complementary Model Tracks (Separate Datasets — Do Not Mix Metrics):**
 > 1. **Frozen Single-Date Submission Model — `CloudGatedV5` (`13`-band `SEN12MS-CR`):** **`28.95 dB` PSNR**, `0.868` SSIM, `8.132°` SAM, `0.0285` MAE, `0.1201` NDVI Err (`4.90 M` params, `11.45 GB` VRAM, `21.2 ms`/patch). Beats matched `CloudGatedV4` (`28.18 dB`) by **`+0.77 dB`** and `ProposedSwinCGANV2` (`27.33 dB`) by **`+1.62 dB`** across all `6/6` held-out test scenes (`1,500` patches).
 > 2. **Multi-Temporal Research Model — `TemporalCloudNetV4` (`12`-band Indian AOI Time Series):**
->    - **Latest Winner (`v4_w48_expanded_v2`, `657` train patches across `13` Indian AOIs, `--context-dropout 0.5`, `40` ep, `8.0 GB` cap):** **`29.29 dB` `cloud_PSNR`**, **`5.70°` SAM**, **`0.0878` NDVI Err**, **`0.8539` cloud-interior SSIM**, **`0.9106` SSIM**, `0.0` clear-pixel MAE (`1.306 GB` VRAM).
->    - **Hard Persistent-Cloud Monsoon Test (`n=109` all-dates-obscured samples):** **`26.12 dB`** on `both_hidden` pixels (`+1.84 dB` over `v4_w48` `24.28 dB`, **`+1.42 dB`** over single-date `v4_no_temporal` `24.70 dB`), `11.48°` SAM, `0.1486` NDVI Err.
+>    - **Latest Winner (`v4_w48_expanded_v3`, `1,027` train patches across `16` Indian AOIs, `--context-dropout 0.5`, `50` ep):** **`29.32 dB` `cloud_PSNR`**, **`5.52°` SAM**, `0.0912` NDVI Err, **`0.8678` cloud-interior SSIM**, **`0.9192` SSIM**, `0.0` clear-pixel MAE (`1.306 GB` VRAM).
+>    - **Hard Persistent-Cloud Monsoon Test (`n=109` all-dates-obscured samples):** **`26.57 dB`** on `both_hidden` pixels (**`+2.29 dB`** over `v4_w48` `24.28 dB`, **`+1.87 dB`** over single-date `v4_no_temporal` `24.70 dB`), **`10.12°` SAM**, **`0.1381` NDVI Err**, **`26.04 dB`** `ctx_visible`.
 
 ---
 
@@ -48,14 +48,14 @@ All three models share the exact same `split_manifest.json` (`29` train / `6` va
 ### Architecture
 ![TemporalCloudNetV4 Architecture](docs/images/temporal_cloud_net_v4_architecture.png)
 
-### Visual Results (`v4_w48_extended` on Unseen `gujarat_coast_test` & `v4_w48_expanded_v2` on Real Monsoon Persistent Cloud)
+### Visual Results (`v4_w48_extended` on Unseen `gujarat_coast_test` & `v4_w48_expanded_v3` on Real Monsoon Persistent Cloud)
 - **Medium-Heavy Urban Clouds (`58.9%` cloud cover, `Context 2` unavailable):**
   ![TemporalCloudNetV4 40-60% Cloud Showcase](docs/images/temporal_v4_cloud_40_60.png)
 - **Extreme Cloud Cover (`84.5%` cloud cover over agricultural plots):**
   ![TemporalCloudNetV4 80-100% Cloud Showcase](docs/images/temporal_v4_cloud_80_100.png)
 - **Real Monsoon Persistent-Cloud Stress Test (`brahmaputra_monsoon_test`, `52.7%` pixels hidden in both target & context):**
   ![TemporalCloudNetV4 Persistent-Cloud Showcase](docs/images/temporal_v4_persistent_showcase.png)
-  *`v4_w48_expanded_v2` (`23.20 dB` on hidden pixels) vs baseline `v4_w48` (`23.00 dB`) — trained with `13` AOIs (`657` patches) and `context-dropout=0.5`. Across all `n=109` held-out persistent-cloud test patches, `v4_w48_expanded_v2` improves `both_hidden` PSNR from `24.28 dB` to `26.12 dB` (`+1.84 dB`).*
+  *`v4_w48_expanded_v3` (`23.23 dB` on hidden pixels) vs baseline `v4_w48` (`23.00 dB`) — trained with `16` AOIs (`1,027` patches), `50` epochs, and `context-dropout=0.5`. Across all `n=109` held-out persistent-cloud test patches, `v4_w48_expanded_v3` improves `both_hidden` PSNR from `24.28 dB` to `26.57 dB` (`+2.29 dB`).*
 
 ### Completed Overnight Benchmark (`20261216_170405`, Shavak Quadro P5000)
 Frozen SHA-256 snapshot (`train=340` across 9 Indian AOIs, `val=68` across 2 AOIs, `test=39` across 3 unseen test AOIs: `gujarat_coast_test`, `odisha_delta_test`, `west_bengal_fields`):

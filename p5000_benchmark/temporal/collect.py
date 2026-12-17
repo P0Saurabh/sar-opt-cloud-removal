@@ -27,6 +27,10 @@ AREAS = [
     ('haryana_fields',76.60,29.15,'val'), ('jharkhand_plateau',85.32,23.35,'val'),
     ('karnataka_fields',76.01,15.38,'test'), ('west_bengal_fields',87.90,23.34,'test'),
     ('odisha_delta_test',86.35,20.45,'test'), ('gujarat_coast_test',70.45,21.52,'test'),
+    ('tripura_monsoon_train',91.28,23.83,'train'), ('mizoram_hills_train',92.72,23.73,'train'),
+    ('nagaland_monsoon_train',94.11,25.67,'train'), ('goa_coast_train',73.95,15.35,'train'),
+    ('uttarakhand_foothills_train',79.52,29.22,'train'), ('sikkim_monsoon_train',88.61,27.33,'train'),
+    ('vidarbha_monsoon_train',79.09,21.14,'train'), ('konaseema_delta_train',82.00,16.58,'train'),
 ]
 
 

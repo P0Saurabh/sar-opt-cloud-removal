@@ -561,11 +561,12 @@ def main():
     p.add_argument('--skip-nearest',action='store_true',help='Do not repeat nearest-clear evaluation')
     p.add_argument('--augment',action='store_true',help='Random synchronized H/V flips during training')
     p.add_argument('--context-dropout',type=float,default=0.0,help='Probability of heavy cloud occlusion on training context frames (0-1)')
+    p.add_argument('--patience',type=int,default=0,help='Early stopping patience on val cloud_PSNR (0 disables)')
     p.add_argument('--cosine',action='store_true',help='Use CosineAnnealingLR scheduler')
     p.add_argument('--resume',action='store_true')
     a=p.parse_args()
     if a.width%4 or a.width<4 or a.patch<16 or a.patch%4 or a.max_gap<=0 or min(a.epochs,a.batch_size,a.contexts)<1 or not 0<a.min_target_valid<=1: p.error('Invalid model or training dimensions')
-    if a.train_only and a.eval_only or a.eval_only and a.resume or a.train_stride<0 or a.context_erode<0 or a.edge_weight<0 or not 0<=a.context_dropout<=1:
+    if a.train_only and a.eval_only or a.eval_only and a.resume or a.train_stride<0 or a.context_erode<0 or a.edge_weight<0 or not 0<=a.context_dropout<=1 or a.patience<0:
         p.error('Invalid mode or data parameters')
     random.seed(a.seed); np.random.seed(a.seed); torch.manual_seed(a.seed)
     device=torch.device('cuda:0' if torch.cuda.is_available() else 'cpu')
@@ -621,7 +622,7 @@ def main():
         expected=json.loads(lock.read_text(encoding='utf-8'))['sample_sha256']
         if expected!=hashes: raise ValueError('Dataset samples differ from frozen protocol')
     config=vars(a)|{'device':str(device),'bands':list(BANDS),'counts':{s:len(ds) for s,ds in sets.items()},'areas':{s:sorted(v) for s,v in areas.items()},'sample_sha256':hashes,'dataset_lock_sha256':lock_hash,'parameters':sum(p.numel() for p in model.parameters())}
-    start_ep=0; best=-float('inf'); history=[]
+    start_ep=0; best=-float('inf'); history=[]; stale=0
     compatibility=('model','width','patch','max_gap','contexts','min_target_valid','single_date','without_sar','train_stride','context_erode','edge_weight','dropout','scheduler','cosine','epochs','batch_size','lr','weight_decay','augment','context_dropout','seed','sample_sha256','dataset_lock_sha256')
     def check_config(previous):
         for key in compatibility:
@@ -662,8 +663,13 @@ def main():
         atomic_json(out/'history.json',history)
         print(history[-1],flush=True)
         if val['cloud_PSNR']>best:
-            best=val['cloud_PSNR']; atomic_checkpoint(best_pt,{'state':model.state_dict(),'config':config})
+            best=val['cloud_PSNR']; stale=0; atomic_checkpoint(best_pt,{'state':model.state_dict(),'config':config})
+        else:
+            stale+=1
         atomic_checkpoint(last_pt,{'state':model.state_dict(),'optimizer':opt.state_dict(),'scheduler':sched.state_dict() if sched else None,'epoch':ep+1,'best':best,'history':history,'config':config,'rng':{'python':random.getstate(),'numpy':np.random.get_state(),'torch':torch.get_rng_state(),'cuda':torch.cuda.get_rng_state() if device.type=='cuda' else None}})
+        if a.patience>0 and stale>=a.patience:
+            print(f'Early stopping at epoch {ep+1} after {stale} epochs without val improvement (best={best:.3f})',flush=True)
+            break
     if a.train_only:
         winner=max(history,key=lambda row: row['val']['cloud_PSNR'])
         atomic_json(out/'validation_summary.json',{'best_epoch':winner['epoch'],'best_val_cloud_PSNR':winner['val']['cloud_PSNR'],'epochs_completed':len(history),'sample_sha256':hashes})

@@ -1,6 +1,6 @@
 # Multi-temporal satellite reconstruction pilot
 
-This is an independent research path alongside CloudGated V5. It does not change V5, its checkpoint, or its benchmark. The new model is initially trained from scratch because its inputs and output bands differ from the old model. No real temporal model quality has been established yet.
+This is an independent research path alongside CloudGated V5. It does not change V5, its checkpoint, or its benchmark. The new model is initially trained from scratch because its inputs and output bands differ from the old model. The final expanded V4 checkpoint and monsoon evaluation are documented in the [research manuscript](../../research/CLOUD_REMOVAL_PAPER.md).
 
 ## What the collection pipeline does
 

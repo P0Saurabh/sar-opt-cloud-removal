@@ -1,6 +1,6 @@
 # Experiment Configuration Note — Colab Top-2 Run (`ROIs1158_spring`)
 
-This is a historical Colab configuration record. The December 15 training used a separate balanced 41-scene manifest on the P5000. See the [experiment ledger](../docs/experiments.md).
+This is a historical Colab configuration record. The December 15 training used a separate balanced 41-scene manifest on the P5000. See the [experiment ledger](../research/experiments.md).
 
 This note records the exact dataset subset, preprocessing, and model settings used in `run_top2_colab_drive.ipynb` so results are never mixed up with the earlier P5000 small-data run (`outputs/benchmark_comparison.md`) or a full 41-scene run.
 

@@ -1,8 +1,8 @@
 # Cloud Removal & SAR-Optical Fusion Research Papers & Technical Docs
 
-The current research extension tests whether additional optical dates improve masked-region reconstruction. See the [pilot workflow](../p5000_benchmark/temporal/README.md) and [evidence ledger](../docs/experiments.md#multi-temporal-pilot-evidence).
+The multi-temporal extension tests whether additional optical dates improve masked-region reconstruction. See the [pilot workflow](../p5000_benchmark/temporal/README.md), [evidence ledger](experiments.md#multi-temporal-pilot-evidence), and [final manuscript](CLOUD_REMOVAL_PAPER.md).
 
-Use the [experiment ledger](../docs/experiments.md) for current V5 and V2 run status, historical scope, and measured results. The [architecture guide](../docs/architecture.md) covers the latest implementation.
+Use the [experiment ledger](experiments.md) for current `CloudGatedV5`, `TemporalCloudNetV4` (`v4_w48_expanded_v3`), and historical run results. The [architecture guide](architecture.md) covers the latest implementation.
 
 This directory contains open-access PDFs for the SEN12MS-CR dataset and benchmarked cloud removal architectures, plus technical R&D documentation for multimodal SAR–optical cloud removal.
 
@@ -30,11 +30,22 @@ From [outputs_phase2_full41/benchmark_comparison.md](../p5000_benchmark/outputs_
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `ProposedSwinCGANV2` (Ours v2, No-GAN) | 0.0351 | 10.384 | 27.16 | 0.824 | 0.1239 | 29.33 dB (E06) | 13.46 | 20.7 | 4.90 |
 
-*(Do not compare directly with the 20-scene split above. Experimental `cloud_gated_v4` and `cloud_gated_v5` variants are implemented in `p5000_benchmark/models.py` with CPU smoke tests completed under `outputs/{v4,v5}_*_pilot/` and balanced GPU runs ready via `split_manifest.json`.)*
+*(Do not compare directly with the 20-scene split above. On the matched balanced 41-scene `split_manifest.json` (`20` ep, `--augment`, `--edge-weight 0.15`), **`CloudGatedV4`** reaches **`28.18 dB` PSNR** (`0.846` SSIM, `9.504°` SAM) and **`CloudGatedV5`** reaches **`28.95 dB` PSNR** (`0.868` SSIM, `8.132°` SAM, `0.0285` MAE, `0.1201` NDVI Err), beating matched `ProposedSwinCGANV2` (`27.33 dB`) by **`+1.62 dB`**.)*
+
+## Multi-Temporal Research (`TemporalCloudNetV4`)
+
+- **Standard Indian AOI Time Series (`v4_w48_expanded_v3`, `1,027` train patches across `14` contributing AOIs, `--context-dropout 0.5`, `50` ep):** **`29.32 dB` `cloud_PSNR`**, `5.52°` SAM, `0.0912` NDVI Err, `0.8678` cloud-interior SSIM, `0.9192` SSIM, `0.0` clear MAE.
+- **Monsoon Persistent-Cloud Test (`n=109` patches with hidden pixels):** **`26.57 dB`** on `both_hidden` pixels (`+2.29 dB` over `v4_w48` `24.28 dB`, `+1.87 dB` over single-date `v4_no_temporal` `24.70 dB`), `10.12°` SAM, `0.1381` NDVI Err.
 
 ## Technical R&D Documentation
 
-- [PAPER_MANUSCRIPT_TEMPLATE.md](PAPER_MANUSCRIPT_TEMPLATE.md) — Publication-style research paper draft (Abstract through Conclusion with Tables I–III populated from verified 20-scene P5000 runs plus 41-scene scale-up notes).
+- [CLOUD_REMOVAL_PAPER.md](CLOUD_REMOVAL_PAPER.md) — Final Group 9 manuscript covering the balanced spring benchmark, matched dropout ablation, and monsoon evaluation.
+- [PROJECT_JOURNEY.md](PROJECT_JOURNEY.md) — Full chronological story from early baselines to `CloudGatedV5` and `TemporalCloudNetV4` (`v4_w48_expanded_v3`).
+- [architecture.md](architecture.md) — Formal tensor shapes, `detail_gate` / `change_logits` / pooled attention specs, losses, and GeoTIFF export contracts.
+- [experiments.md](experiments.md) — Complete evidence ledger (`outputs/` through `20261216_170405`), split audits, and persistent-cloud evaluations.
+- [reproduction.md](reproduction.md) — Exact working-directory commands, dataset layouts, P5000 monitoring, resumption, and GeoTIFF/PNG export.
+
+- [CLOUD_REMOVAL_PAPER.md](CLOUD_REMOVAL_PAPER.md) — Final Group 9 manuscript covering the balanced spring benchmark, matched dropout ablation, and monsoon evaluation.
 - [CLOUD_TAXONOMY_AND_LOSS_ANALYSIS.md](CLOUD_TAXONOMY_AND_LOSS_ANALYSIS.md) — Optical vs. SAR signatures across cloud/shadow/water/urban classes, mathematical loss theory, and failure-mode mitigations.
 - [TECHNICAL_MASTER_REPORT.md](TECHNICAL_MASTER_REPORT.md) — Complete publication-style R&D dossier: problem formulation, 3-era literature review, mathematical spec, `v1`–`v5` evolution summary, memory/VRAM budget, and technical Q&A guide.
 - [ARCHITECTURE_RATIONALE.md](ARCHITECTURE_RATIONALE.md) — Mermaid architecture diagram, part-by-part deep dive (What, How, Why), and full model comparison table (`v1`–`v5` + baselines).

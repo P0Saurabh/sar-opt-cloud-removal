@@ -1,3 +1,5 @@
+> Historical template. See the [completed research manuscript](CLOUD_REMOVAL_PAPER.md) for final models, protocols and verified results.
+
 # SAR-Assisted Multispectral Cloud Removal on SEN12MS-CR
 
 **Follow-up study.** The [temporal pilot](../p5000_benchmark/temporal/README.md) investigates the effect of additional Sentinel-2 acquisitions. Keep its sample counts and results scoped to the temporal protocol and report findings once the real-data runs are verified.
@@ -56,7 +58,7 @@ Recent methods have pushed accuracy further on SEN12MS-CR: `ACA-Net` (Hou et al.
 
 ## III. Methodology and V1 design history
 
-The original V1 components are described below. V2 removes the adversarial term. The [current architecture guide](../docs/architecture.md) describes the V5 pipeline and loss functions.
+The original V1 components are described below. V2 removes the adversarial term. The [current architecture guide](architecture.md) describes the V5 pipeline and loss functions.
 
 ![ProposedSwinCGAN Architecture](proposed_swin_cgan_architecture.jpg)
 *Fig. 1. End-to-end architecture of `ProposedSwinCGAN`, illustrating dual-stream SAR-optical encoding, multi-scale cross-modal attention gating, global Transformer bottleneck, residual optical skip, aleatoric uncertainty estimation, and conditional PatchGAN supervision.*
@@ -181,7 +183,7 @@ Scaling `ProposedSwinCGANV2` to all `41` spring scenes (`6,000` train / `1,500` 
 
 ## VII. Conclusion & Future Work
 
-The historical test results support a same-split comparison on the recorded patches. Use the [evidence ledger](../docs/experiments.md) to verify the scope of any broader claim and record the balanced V2/V5 results when available.
+The historical test results support a same-split comparison on the recorded patches. Use the [evidence ledger](experiments.md) to verify the scope of any broader claim and record the balanced V2/V5 results when available.
 We presented **`ProposedSwinCGAN`**, a memory-bounded, single-pass multimodal cloud-removal framework tailored for operational Earth Observation with Sentinel-2 imagery. By combining dual-stream SAR-optical encoders, spatially-adaptive cross-modal attention gates, a global Transformer bottleneck, spectral/NDVI-preserving losses, and per-pixel aleatoric uncertainty estimation, our framework bridges the gap between high-accuracy research models and real-time 12 GB VRAM operator deployment. Future work will focus on controlled balanced 41-scene ablations and integrating the model into the interactive operator dashboard.
 
 ---

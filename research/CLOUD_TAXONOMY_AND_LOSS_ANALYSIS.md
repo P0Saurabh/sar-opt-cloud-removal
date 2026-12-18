@@ -2,7 +2,7 @@
 
 The temporal pilot derives cloud and shadow regions from Sentinel-2 scene classification and preserves pixels classified as clear in the target acquisition. Controlled training supervises reconstruction on constructed occlusion using a known clear acquisition. Errors in scene classification and land changes between dates can still affect real-cloud predictions. See the [temporal pilot protocol](../p5000_benchmark/temporal/README.md).
 
-The taxonomy describes expected signatures and model behavior. V4/V5 use a weak correction-strength target derived from paired image differences. Exact preservation of clear pixels and calibrated uncertainty require additional validation. See the [implemented objectives](../docs/architecture.md#6-loss-functions--exact-weighting-run_benchmarkpy).
+The taxonomy describes expected signatures and model behavior. V4/V5 use a weak correction-strength target derived from paired image differences. Exact preservation of clear pixels and calibrated uncertainty require additional validation. See the [implemented objectives](architecture.md#6-loss-functions--exact-weighting-run_benchmarkpy).
 
 This document provides the deeper physical, spectral, and mathematical analysis behind our multimodal cloud-removal framework for **SEN12MS-CR** (Sentinel-1 & Sentinel-2).
 

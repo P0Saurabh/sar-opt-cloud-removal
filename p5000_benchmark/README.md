@@ -2,9 +2,9 @@
 
 ## Temporal pilot
 
-The [temporal pilot](temporal/README.md) collects multi-date Sentinel observations, trains a context-aware model and a matched single-date ablation, and exports a GeoTIFF. The [experiment ledger](../docs/experiments.md) records verified V5 results and the current temporal pilot status.
+The [temporal pilot](temporal/README.md) collects multi-date Sentinel observations, trains a context-aware model and a matched single-date ablation, and exports a GeoTIFF. The [experiment ledger](../research/experiments.md) records verified V5 results and the current temporal pilot status.
 
-The balanced V5 GPU run started on Shavak. For the current run settings, overnight V2 queue, and historical comparison limits, see the [runbook](../docs/reproduction.md#overnight-v2-after-v5) and [experiment ledger](../docs/experiments.md).
+The balanced V5 GPU run started on Shavak. For the current run settings, overnight V2 queue, and historical comparison limits, see the [runbook](../research/reproduction.md#overnight-v2-after-v5) and [experiment ledger](../research/experiments.md).
 
 Lightweight PyTorch pipeline tuned for a **16 GB NVIDIA Quadro P5000** to train, evaluate, and compare progressive cloud-removal models on a small subset of `SEN12MS-CR` (`ROIs1158_spring`) against the 13 published benchmark methods.
 
@@ -80,7 +80,7 @@ Generated under `p5000_benchmark/outputs_phase1_20s/` (20 scenes, non-leaking sc
 | **`proposed_swin_cgan_v2` (Ours v2, BEST Test)** | **0.0222** | **6.974** | **30.08** | **0.873** | 0.1118 | 32.85 dB | 2,004.2 | 4.90 |
 | `proposed_swin_cgan_v3` (Ours v3, NDVI FT) | 0.0228 | 7.145 | 30.01 | **0.873** | 0.1161 | **33.32 dB** | **20.6** | 4.90 |
 
-- **`proposed_swin_cgan_v2` beats `dsen2_cr` on all 5/5 metrics** (`+1.00 dB` PSNR, `-12.9%` MAE, `-0.189°` SAM, `+0.006` SSIM, `-6.7%` NDVI Err). *See the [latency audit](../docs/experiments.md#5-audit-of-discrepancies--comparison-guardrails) for the recorded V2 timing and the separate warmed-up runs.*.
+- **`proposed_swin_cgan_v2` beats `dsen2_cr` on all 5/5 metrics** (`+1.00 dB` PSNR, `-12.9%` MAE, `-0.189°` SAM, `+0.006` SSIM, `-6.7%` NDVI Err). *See the [latency audit](../research/experiments.md#5-audit-of-discrepancies--comparison-guardrails) for the recorded V2 timing and the separate warmed-up runs.*.
 - **`proposed_swin_cgan_v3` (NDVI fine-tune):** Reached **`33.32 dB` Val PSNR / `0.913` Val SSIM / `0.0193` Val MAE** (`+0.47 dB` over `v2`), while slightly dipping on Test (`30.08 → 30.01 dB`), confirming the 20-scene split is saturated.
 - **Cloud-level & heavy-cloud showcases:** `outputs_phase1_20s/cloud_levels_showcase_v2.png` (Light `+9.77 dB`, Medium `+17.24 dB`, Heavy `+18.57 dB`) and `outputs_phase1_20s/heavy_cloud_showcase_v2.png` (`72%–87%` thick clouds).
 - **Scripts:**

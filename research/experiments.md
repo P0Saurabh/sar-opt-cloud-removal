@@ -9,7 +9,7 @@
 | Controlled evaluation | Transplant real cloud pixels onto clear acquisitions. The clear acquisition and cloud donor are excluded from the temporal context |
 | Matched ablation | Train with and without the two context dates on the same sample manifests. Select checkpoints using validation cloud-only PSNR |
 | Offline verification | Synthetic fixtures exercised CPU training, clear-pixel preservation, metrics, and GeoTIFF export. Calibration checks covered both sides of processing baseline 04.00 |
-| Real-satellite results | Pending collection, alignment inspection, and P5000 runs |
+| Real-satellite experiments | Complete. See the [final temporal evidence](#93-context-dropout-and-expanded-monsoon-training). |
 
 Run the [dataset validator](../p5000_benchmark/temporal/README.md#verify-and-transfer-the-dataset) to record actual usable sample counts per location before the paired training runs. Collection counts measure observation dates. Training counts measure eligible target, cloud donor, context, and patch combinations.
 
@@ -216,7 +216,7 @@ Import both run manifests, per-epoch histories, per-scene CSVs, and completed-mo
 4. **Early `outputs/` Scene Count (`6` vs `10`):**
    - `New Text Document.txt` shows `-MaxScenes 6 -MaxPatches 200 -Epochs 5`, whereas `EXPERIMENT_LOG_COLAB_TOP2.md` lists `10 scenes`. No `split_manifest.json` exists in `outputs/`, so only `50` test patches (`5` epochs) is directly verified.
 5. **Unmet NDVI Target & Unmeasured Error Calibration:**
-   - [research/EXPERIMENTAL_PROTOCOL.md](../research/EXPERIMENTAL_PROTOCOL.md) specifies an acceptance target of `NDVI Error < 0.05`, which **no trained model has met on held-out test sets** (best test `NDVI_Err` is `0.0973` for `v1` and `0.1118` for `v2` on 20 scenes; `0.1239` for `v2` on 41 scenes). Likewise, `live_map_app.py` UI badges still display `DSen2-CR Rank #1 · PSNR 26.30` from the early 5-epoch `outputs/` run rather than `outputs_phase1_20s/`.
+   - [EXPERIMENTAL_PROTOCOL.md](EXPERIMENTAL_PROTOCOL.md) specifies an acceptance target of `NDVI Error < 0.05`, which **no trained model has met on held-out test sets** (best test `NDVI_Err` is `0.0973` for `v1` and `0.1118` for `v2` on 20 scenes; `0.1239` for `v2` on 41 scenes). Likewise, `live_map_app.py` UI badges still display `DSen2-CR Rank #1 · PSNR 26.30` from the early 5-epoch `outputs/` run rather than `outputs_phase1_20s/`.
 6. **Published SEN12MS-CR Benchmarks (`PUBLISHED_BENCHMARKS` in `run_benchmark.py`):**
    - Published numbers (e.g., `DSen2-CR` `27.76 dB`, `GLF-CR` `28.64 dB`, `DiffCR` `31.77 dB`, `ECRformer` `33.37 dB`) are evaluated across **all 4 seasons** (`122,218` triplets) under each paper's split and model capacity (e.g., full `DSen2-CR` uses `16` ResBlocks / `256` channels vs our `8` ResBlocks / `96` channels). **Direct comparisons are valid only within the same local split**; we do **not** claim state-of-the-art against full-dataset papers.
 
@@ -308,24 +308,28 @@ Because the standard frozen test split had **`99.86%`** combined context coverag
 
 ---
 
-### 9.3 Context-Dropout & Expanded Monsoon Training (`v4_w48_ctxdrop` → `v4_w48_expanded_v3`, `3.5–8.0 GB` Cap)
-Following the persistent-cloud discovery, we ran controlled `context-dropout=0.5` scaling experiments on `shavak` and evaluated on both the standard clear-context split (`test=39`) and `data/persistent_cloud_eval` (`n=109` real monsoon patches with `≥10%` all-dates-obscured overlap via [eval_persistent.py](../p5000_benchmark/temporal/eval_persistent.py)):
+### 9.3 Context dropout and expanded monsoon training
 
-| Run | Train Patches (AOIs) | Ep | Std `cloud_PSNR` ↑ | Std `SAM` ↓ | Std `NDVI_Err` ↓ | Persist `both_hidden` (`n=109`) PSNR ↑ | Persist `both_hidden` SAM ↓ | Persist `both_hidden` NDVI ↓ | Persist `ctx_visible` (`n=41`) PSNR ↑ |
+The standard test uses the same 39 patch tuples in all listed runs, verified by the matching test sample digest. The monsoon test uses real donor clouds and cloudy neighboring acquisitions with a constructed cloudy target and a clear reference for scoring. Eligibility requires at least 10% of the full patch to contain valid target-cloudy pixels with neither context clear. The hidden subset includes 109 patches from Brahmaputra (22), Malabar (42), and Sundarbans (45). It covers 13 reference acquisitions and 26 reference–donor pairs. The mean hidden share of valid cloudy pixels is 89.53%. The context-visible subset is nonempty in 41 patches.
+
+| Run | Train Patches (AOIs) | Completed epochs | Std `cloud_PSNR` ↑ | Std `SAM` ↓ | Std `NDVI_Err` ↓ | Persist `both_hidden` (`n=109`) PSNR ↑ | Persist `both_hidden` SAM ↓ | Persist `both_hidden` NDVI ↓ | Persist `ctx_visible` (`n=41`) PSNR ↑ |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `v4_no_temporal` *(single-date)* | 340 (9) | 20 | 26.97 dB | 7.73° | 0.1216 | 24.70 dB | 13.46° | 0.1638 | 23.40 dB |
 | `v4_w48` *(no dropout)* | 340 (9) | 20 | 28.29 dB | 6.65° | 0.1190 | 24.28 dB | 14.89° | 0.2440 | 24.01 dB |
 | `v4_w48_ctxdrop` (`--context-dropout 0.5`) | 340 (9) | 20 | 28.68 dB | 6.20° | 0.1009 | 24.56 dB | 13.45° | 0.1568 | 25.03 dB |
-| `v4_w48_expanded_ctxdrop` | 480 (11) | 25 | 28.78 dB | 6.08° | 0.1044 | 24.75 dB | 13.42° | 0.1796 | 24.42 dB |
-| `v4_w48_expanded_v2` | 657 (13) | 40 | 29.29 dB | 5.70° | **0.0878** | 26.12 dB | 11.48° | 0.1486 | 25.45 dB |
-| **`v4_w48_expanded_v3` *(Best Temporal)*** | **1,027 (16)** | **50** | **29.32 dB** | **5.52°** | 0.0912 | **26.57 dB** | **10.12°** | **0.1381** | **26.04 dB** |
+| `v4_w48_expanded_ctxdrop` | 480 (10) | 27 | 28.78 dB | 6.08° | 0.1044 | 24.75 dB | 13.42° | 0.1796 | 24.42 dB |
+| `v4_w48_expanded_v2` | 657 (12) | 40 | 29.29 dB | 5.70° | **0.0878** | 26.12 dB | 11.48° | 0.1486 | 25.45 dB |
+| **`v4_w48_expanded_v3` *(Best Temporal)*** | **1,027 (14)** | **50** | **29.32 dB** | **5.52°** | 0.0912 | **26.57 dB** | **10.12°** | **0.1381** | **26.04 dB** |
 
-- **New monsoon training AOIs added (`shavak` → synced locally):** `tripura_monsoon_train`, `mizoram_hills_train`, `nagaland_monsoon_train`, `goa_coast_train`, `konaseema_delta_train`, `sikkim_monsoon_train`, and `uttarakhand_foothills_train`.
-- **`v4_w48_expanded_v3` (`1.306 GB` train peak VRAM, best val Ep 44/47 `33.12 dB`) beats every prior temporal model across both benchmarks:** **`+1.03 dB`** over `v4_w48` on standard test (`29.32` vs `28.29 dB`, `cloud_interior_SSIM = 0.8678`, `SSIM = 0.9192`), and **`+2.29 dB`** over `v4_w48` / **`+1.87 dB`** over `v4_no_temporal` on `both_hidden` persistent-cloud pixels (`26.57 dB`, `all_cloudy = 26.71 dB`). Archived on Hugging Face (`24da9d02cba3f0e11a02aaeaa9d225c7896b4cc6` & `ee39b7a3ab87549f6ad5967dc3f59e29557a1e21`).
+The AOI counts above refer to areas contributing eligible training patches, as recorded in each run config. Expanded V1 was configured for 50 epochs and stopped after 27. Expanded V3 completed 50 epochs, selected epoch 44 (33.1227 dB validation cloud PSNR) and recorded 1.306 GiB peak allocated training memory. Its standard-test cloud-interior SSIM was 0.8678 and its clear-valid MAE was zero. Expanded V3 exceeds V2 by 0.03 dB on standard PSNR and 0.45 dB on hidden PSNR. Standard NDVI error favors V2 (0.0878 versus 0.0912).
+
+The matched 340-patch, 20-epoch dropout comparison gains 0.39 dB standard and 0.28 dB hidden PSNR. The expanded recipe also changes training sample count, AOIs, and epoch budget, so its 2.29 dB hidden-subset gain over original V4 is the combined effect of the recipe. The models already train with spectral and NDVI losses. One seed and repeated acquisitions limit the scope of the comparison.
+
+Evidence: [expanded V3 archive](https://huggingface.co/saurabh04/pgcp-ai-cloud-removal-results/commit/24da9d02cba3f0e11a02aaeaa9d225c7896b4cc6), [monsoon evaluation archive](https://huggingface.co/saurabh04/pgcp-ai-cloud-removal-results/commit/ee39b7a3ab87549f6ad5967dc3f59e29557a1e21), [evaluation implementation](../p5000_benchmark/temporal/eval_persistent.py), and [research manuscript](CLOUD_REMOVAL_PAPER.md).
 
 ---
 
-## 10. Next-Step Submission & Research Plan
+## 10. Final checkpoints
 
 1. **Freeze `CloudGatedV5` as the submission & demo model:** Keep the `28.95 dB` balanced 41-scene checkpoint as the final single-date deliverable, backed by the matched `V4` (`28.18 dB`) → `V5` (`28.95 dB`, `+0.77 dB`) pooled-attention ablation.
 2. **Freeze `TemporalCloudNetV4` (`v4_w48_expanded_v3`, `29.32 dB` std / `26.57 dB` persistent) as the final multi-temporal checkpoint** (archived on Hugging Face and synced locally).

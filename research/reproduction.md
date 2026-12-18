@@ -1,5 +1,26 @@
 # Reproduction & Operational Runbook
 
+## Reproduce the final temporal evaluation
+
+Use the archived checkpoints and the original paired acquisitions. The expanded V3 configuration records 1,027 training patches from 14 contributing AOIs and uses the original 68 validation and 39 standard-test samples. In a reconstructed data directory, compare the generated sample digests against the archived `config.json` and `sample_manifest.json` before interpreting rerun scores. The expanded run does not carry a dataset-lock SHA-256.
+
+From the repository root, with the synchronized artifacts in their original local layout, run:
+
+```bash
+RUN=p5000_benchmark/outputs/20261216_170405
+python -m p5000_benchmark.temporal.eval_persistent \
+  --data data/persistent_cloud_eval --split test --min-overlap 0.10 \
+  --checkpoints v4_w48_expanded_v3=$RUN/v4_w48_expanded_v3/best.pt \
+    v4_w48_expanded_v2=$RUN/v4_w48_expanded_v2/best.pt \
+    v4_w48_ctxdrop=$RUN/v4_w48_ctxdrop/best.pt \
+    v4_w48=$RUN/v4_w48/best.pt \
+    v4_no_temporal=$RUN/v4_w48_no_temporal/best.pt \
+  --out p5000_benchmark/outputs/persistent_reproduction
+```
+
+The expected evaluation contains 109 patches and scores expanded V3 at 26.5726 dB on the hidden subset. The evaluator constructs the cloudy target from actual donor optical pixels and keeps the same score masks for all checkpoints. The [research manuscript](CLOUD_REMOVAL_PAPER.md) defines the protocol and describes the GeoTIFF demonstration on an actual cloudy date.
+
+
 ## Download the multi-temporal pilot on Windows
 
 Run from the repository root in PowerShell. Start with Telangana to verify access and calibration.

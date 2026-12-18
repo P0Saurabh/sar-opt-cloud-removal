@@ -4,7 +4,7 @@
 
 Train the temporal model and its single-date ablation on the same geographic splits and sample manifests with identical settings. Evaluate cloud-only PSNR and MAE on held-out locations after selecting each checkpoint on validation data. Real-cloud inference uses genuinely cloudy target observations. Any nearby clear reference is an approximate target, and its date should be withheld from the model context when scoring. See the [pilot workflow](../p5000_benchmark/temporal/README.md).
 
-The 12 GiB cap in this historical protocol belongs to earlier experiments. The December 15 V5 run uses the balanced split and a 14 GiB cap. See the [current protocol and run status](../docs/experiments.md).
+The 12 GiB cap in this historical protocol belongs to earlier experiments. The December 15 V5 run uses the balanced split and a 14 GiB cap. See the [current protocol and run status](experiments.md).
 
 This document defines the standardized evaluation rules, ablation matrix, and acceptance criteria for the **SEN12MS-CR (`ROIs1158_spring`)** small-data benchmark.
 
@@ -37,7 +37,7 @@ All metrics are computed on `[0, 1]` normalized reflectance across all 13 spectr
 
 ## 3. Ablation Study Matrix
 
-To justify every architectural decision in the technical report and presentation, [run_benchmark.py](file:///d:/projects/PGCP-AI-Main/p5000_benchmark/run_benchmark.py) evaluates 6 models on the exact same test split:
+To justify every architectural decision in the technical report and presentation, [run_benchmark.py](../p5000_benchmark/run_benchmark.py) evaluates 6 models on the exact same test split:
 
 1. **`OpticalUNet`** *(Ablation 1 — No SAR)*: Proves optical-only networks cannot recover structure under thick clouds.
 2. **`SAROptUNet`** *(Ablation 2 — +SAR + Cross-Modal Attention)*: Quantifies the exact PSNR/SSIM/SAM gain from Sentinel-1 SAR fusion.
@@ -96,4 +96,4 @@ Settings: `41` scenes, `6,000` train / `1,500` val / `1,500` test patches, `12` 
 - `outputs/v4_cpu_pilot/`: `v2` (`0.1001` MAE, `17.900°` SAM, `20.80` PSNR, `0.651` SSIM, `29.0 ms`) vs `cloud_gated_v4` (`0.1010` MAE, `16.990°` SAM, `20.72` PSNR, `0.655` SSIM, `30.0 ms`).
 - `outputs/v5_cpu_pilot/`: `cloud_gated_v4` (`34.3 ms`) vs `cloud_gated_v5` (`32.0 ms`, identical accuracy on the 12-patch pilot).
 - `outputs/v5_detail_pilot/`: `cloud_gated_v5` (`0.1017` MAE, `16.684°` SAM, `20.63` PSNR, `0.661` SSIM, `38.2 ms`).
-- **Next GPU comparison:** Run `python p5000_benchmark/run_benchmark.py --data-dir . --check-hardware` followed by paired `v2`/`v4`/`v5` runs on the balanced 41-scene split using a fresh `--out-dir`.
+- **Completed Balanced 41-Scene & Multi-Temporal Runs:** The balanced 41-scene GPU runs completed (`CloudGatedV5`: **`28.95 dB`**, `CloudGatedV4`: **`28.18 dB`**, `ProposedSwinCGANV2`: `27.33 dB`), and the multi-temporal `TemporalCloudNetV4` (`v4_w48_expanded_v3`) reached **`29.32 dB`** on standard test and **`26.57 dB`** on `both_hidden` monsoon pixels (`n=109`). See [experiments.md](experiments.md) and [CLOUD_REMOVAL_PAPER.md](CLOUD_REMOVAL_PAPER.md).

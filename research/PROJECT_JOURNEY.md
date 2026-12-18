@@ -178,7 +178,14 @@ Frozen snapshot (`lock SHA-256: 08feb77fe5120d3840eddc57cca72fb7d1e086f311c859e0
    - Visually, clear context windows remained sharp, while pixels hidden across **all** dates turned into a soft greenish-brown average instead of recovering urban/field edges from `SAR VV/VH`.
 3. **Engineering fixes implemented:**
    - Added `apply_context_cloud_dropout(...)` and `--context-dropout` in [p5000_benchmark/temporal/train.py](../p5000_benchmark/temporal/train.py) (masks `45%–95%` of context frames or drops all context on `15%` of dropped samples, forcing `V4` to learn `SAR` + spatial fallback).
-   - Added [p5000_benchmark/temporal/collect_persistent_eval.py](../p5000_benchmark/temporal/collect_persistent_eval.py) and downloaded `data/persistent_cloud_eval` across 5 held-out monsoon AOIs (`89` total dates: `konkan_monsoon_val` 17, `meghalaya_monsoon_val` 20, `malabar_monsoon_test` 20, `sundarbans_monsoon_test` 19, `brahmaputra_monsoon_test` 13), yielding `val=40` patches (`9` with `≥15%` natural overlap, `12` with `≥5%`) and `test=116` patches (`6` with `≥5%` overlap under greedy clear-context selection; manifest in `data/persistent_cloud_eval/persistent_eval_manifest.json`).
+   - Added [p5000_benchmark/temporal/collect_persistent_eval.py](../p5000_benchmark/temporal/collect_persistent_eval.py) and [p5000_benchmark/temporal/eval_persistent.py](../p5000_benchmark/temporal/eval_persistent.py), and downloaded `data/persistent_cloud_eval` across 5 held-out monsoon AOIs (`89` total dates: `konkan_monsoon_val` 17, `meghalaya_monsoon_val` 20, `malabar_monsoon_test` 20, `sundarbans_monsoon_test` 19, `brahmaputra_monsoon_test` 13). On the persistent-cloud test split (`n=109` patches across `brahmaputra` 22, `malabar` 42, `sundarbans` 45 with `≥10%` all-dates-obscured overlap; `89.53%` mean hidden share of cloudy pixels), every checkpoint is scored on the exact same `both_hidden` and `ctx_visible` masks.
+4. **Controlled `--context-dropout 0.5` & Monsoon AOI Scaling (`v4_w48_ctxdrop` → `v4_w48_expanded_v3`):**
+   - **Matched 340-patch dropout run (`v4_w48_ctxdrop`, 20 ep):** Improved standard test `cloud_PSNR` from `28.29 → 28.68 dB` (`+0.39 dB`) and `both_hidden` monsoon PSNR from `24.28 → 24.56 dB` (`+0.28 dB`, `SAM 14.89° → 13.45°`), though it still trailed the single-date ablation (`24.70 dB`) on `both_hidden`.
+   - **Expanded monsoon training (`9 → 14` contributing Indian training AOIs, `340 → 480 → 657 → 1,027` patches):** Adding disjoint monsoon AOIs (`tripura`, `mizoram`, `nagaland`, `goa`, `konaseema`, `sikkim`, `uttarakhand`) with `--context-dropout 0.5` steadily boosted both benchmarks:
+     - `v4_w48_expanded_ctxdrop` (`480` patches, `27` ep): `28.78 dB` std / `24.75 dB` `both_hidden`.
+     - `v4_w48_expanded_v2` (`657` patches, `40` ep): `29.29 dB` std / `26.12 dB` `both_hidden`.
+     - **`v4_w48_expanded_v3` (`1,027` patches, `50` ep, best val Ep 44 `33.12 dB`):** **`29.32 dB` std** (`5.52°` SAM, `0.0912` NDVI Err, `0.8678` cloud-interior SSIM, `0.9192` SSIM, `0.0` clear MAE) and **`26.57 dB` `both_hidden`** (`10.12°` SAM, `0.1381` NDVI Err, `26.04 dB` `ctx_visible`, `26.71 dB` `all_cloudy`) — **`+2.29 dB`** over original `v4_w48` and **`+1.87 dB`** over `v4_no_temporal`.
+   - ![Persistent-Cloud Showcase](images/temporal_v4_persistent_showcase.png)
 
 ---
 
@@ -190,11 +197,10 @@ Frozen snapshot (`lock SHA-256: 08feb77fe5120d3840eddc57cca72fb7d1e086f311c859e0
 
 ---
 
-## 7. Viva / Paper Summary & Next Steps
+## 7. Viva / Paper Summary & Final Project Status
 
-- **What is unique to cite in viva:** **`CloudGatedV5`** combines a `detail_gate` SAR local-vs-residual filter, a single optical `change_logits` map coupling multi-scale SAR gating and final residual edit strength, and `2×2` pooled bottleneck attention — isolated on `1,500` held-out patches with a **`+0.77 dB`** gain over `CloudGatedV4` (`28.18 → 28.95 dB`).
-- **Honest limitations:** `SEN12MS-CR` runs cover `ROIs1158_spring` (not full 4-season published benchmarks); `Lite` temporal baselines are local adaptations; `NDVI Err` target `< 0.05` is not yet met (`0.1201` on `V5`, `0.1038` on `v4_w48_extended`); `head_unc` calibration is unverified.
-- **Next step on Shavak:**
-  1. Keep `CloudGatedV5` (`28.95 dB`) frozen for submission & demo.
-  2. Run the controlled 20-epoch `TemporalCloudNetV4` (`w=48`, `--context-dropout 0.5`) experiment on `shavak` (~8.5–9 min) and evaluate on `data/persistent_cloud_eval`.
-  3. Compare dropout `V4` vs original `v4_w48` (`28.29 dB`) vs `v4_w48_no_temporal` (`26.97 dB`) on all-dates-obscured pixels before expanding persistent-cloud training or adding a single-date fallback.
+- **What is unique to cite in viva:** **`CloudGatedV5`** combines a `detail_gate` SAR local-vs-residual filter, a single optical `change_logits` map coupling multi-scale SAR gating and final residual edit strength, and `2×2` pooled bottleneck attention — isolated on `1,500` held-out patches with a **`+0.77 dB`** gain over `CloudGatedV4` (`28.18 → 28.95 dB`). On the multi-temporal track, **`TemporalCloudNetV4`** (`v4_w48_expanded_v3`) reaches **`29.32 dB`** on standard test and **`26.57 dB`** on `both_hidden` monsoon pixels (`+2.29 dB` over `v4_w48`).
+- **Honest limitations:** `SEN12MS-CR` runs cover `ROIs1158_spring` (not full 4-season published benchmarks); `Lite` temporal baselines are local adaptations; the `+2.29 dB` persistent-cloud gain comes from the combined expanded recipe (data + epochs + dropout) rather than dropout alone (`+0.28 dB` matched); `NDVI Err` target `< 0.05` is not yet met (`0.1201` on `V5`, `0.0912` std / `0.1381` persistent on `v4_w48_expanded_v3`); `head_unc` calibration is unverified; and the Malabar GeoTIFF demonstration (`768×768`, `EPSG:32643`, `12` `float32` bands) verifies real-cloudy export format without a paired clear reference.
+- **Final Frozen Deliverables (Archived on Hugging Face & Documented in [CLOUD_REMOVAL_PAPER.md](CLOUD_REMOVAL_PAPER.md)):**
+  1. **Single-Date Submission Model:** `CloudGatedV5` (`v5_edge_full41`, `28.95 dB` on 1,500 balanced `SEN12MS-CR` test patches).
+  2. **Multi-Temporal Research Model:** `TemporalCloudNetV4` (`v4_w48_expanded_v3`, `29.32 dB` std / `26.57 dB` `both_hidden` monsoon test).

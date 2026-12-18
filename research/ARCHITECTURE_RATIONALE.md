@@ -1,8 +1,8 @@
 # Architecture Rationale, Diagrams & Part-by-Part Deep Dive
 
-The [temporal architecture](../docs/architecture.md#multi-temporal-reconstruction) extends the input to two neighboring dates and uses per-pixel visibility and date gaps in temporal attention. The pilot tests the effect of those extra observations with a matched single-date ablation.
+The [temporal architecture](architecture.md#multi-temporal-reconstruction) extends the input to two neighboring dates and uses per-pixel visibility and date gaps in temporal attention. The pilot tests the effect of those extra observations with a matched single-date ablation.
 
-Sections 1–5 record the V1–V3 design history. The [current architecture guide](../docs/architecture.md) documents V4/V5, the reconstruction-error head, and the exact loss weights.
+Sections 1–5 record the V1–V3 design history. The [current architecture guide](architecture.md) documents V4/V5, the reconstruction-error head, and the exact loss weights.
 **Project:** Multimodal SAR–Optical Cloud Removal for Sentinel-2 Satellite Imagery (`SEN12MS-CR`)  
 **Benchmark Dataset:** SEN12MS-CR (`ROIs1158_spring` small-data validation on NVIDIA Quadro P5000, 12 GB VRAM cap)
 
@@ -185,4 +185,4 @@ Implemented in [p5000_benchmark/models.py](../p5000_benchmark/models.py) as subc
 - **`CloudGatedV5` (`cloud_gated_v5`):**
   - Inherits all `CloudGatedV4` gating and sets `pool_context = True` on both bottleneck attention blocks (`tx1`, `tx2`). Each block preserves all `1,024` query positions while `2×2` average-pooling keys and values (`256` keys per `256×256` patch) to reduce attention cost and peak VRAM.
 
-> Full GPU comparison against `v2` on the balanced 41-scene split is pending; CPU smoke-test results (`12` test patches) are recorded under `p5000_benchmark/outputs/{v4_cpu_pilot,v5_cpu_pilot,v5_detail_pilot}/`.
+> **Completed Balanced 41-Scene GPU Results:** On the exact same `split_manifest.json` (`1,500` test patches across `6` held-out scenes, `20` ep, `--augment`, `--edge-weight 0.15`), **`CloudGatedV4`** reached **`28.18 dB` PSNR** (`0.846` SSIM, `9.504°` SAM, `11.44 GB` VRAM, `21.6 ms`) and **`CloudGatedV5`** reached **`28.95 dB` PSNR** (`0.868` SSIM, `8.132°` SAM, `0.0285` MAE, `0.1201` NDVI Err, `11.45 GB` VRAM, `21.2 ms`), beating matched `ProposedSwinCGANV2` (`27.33 dB`) by **`+1.62 dB`** and isolating **`+0.77 dB`** from `2×2` pooled attention. See [experiments.md](experiments.md) and [CLOUD_REMOVAL_PAPER.md](CLOUD_REMOVAL_PAPER.md).

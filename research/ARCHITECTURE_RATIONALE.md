@@ -186,3 +186,17 @@ Implemented in [p5000_benchmark/models.py](../p5000_benchmark/models.py) as subc
   - Inherits all `CloudGatedV4` gating and sets `pool_context = True` on both bottleneck attention blocks (`tx1`, `tx2`). Each block preserves all `1,024` query positions while `2×2` average-pooling keys and values (`256` keys per `256×256` patch) to reduce attention cost and peak VRAM.
 
 > **Completed Balanced 41-Scene GPU Results:** On the exact same `split_manifest.json` (`1,500` test patches across `6` held-out scenes, `20` ep, `--augment`, `--edge-weight 0.15`), **`CloudGatedV4`** reached **`28.18 dB` PSNR** (`0.846` SSIM, `9.504°` SAM, `11.44 GB` VRAM, `21.6 ms`) and **`CloudGatedV5`** reached **`28.95 dB` PSNR** (`0.868` SSIM, `8.132°` SAM, `0.0285` MAE, `0.1201` NDVI Err, `11.45 GB` VRAM, `21.2 ms`), beating matched `ProposedSwinCGANV2` (`27.33 dB`) by **`+1.62 dB`** and isolating **`+0.77 dB`** from `2×2` pooled attention. See [experiments.md](experiments.md) and [CLOUD_REMOVAL_PAPER.md](CLOUD_REMOVAL_PAPER.md).
+
+---
+
+## 7. Multi-Temporal Evolution (`TemporalCloudNetV1` → `V2` → `V4` → `expanded_v3`)
+
+While `CloudGatedV5` solves single-date reconstruction, thick persistent clouds on a single date still force SAR-only hallucination of fine colors. **Track 2** (`TemporalCloudNetV4` in [p5000_benchmark/temporal/train.py](../p5000_benchmark/temporal/train.py)) adds two neighboring Sentinel-2 L2A dates (`±45` days) alongside target-date Sentinel-1 VV/VH:
+
+1. **Why `V1` → `V2` → `V4`:**
+   - `V1` used a shallow full-res network without multi-scale U-Net context (`25.60 dB` pilot).
+   - `V2` added a U-Net + raw optical shortcut (`ctx_prior`), reaching `29.85 dB` Val **but** dropping to `25.91 dB` Test because raw `ctx_prior` copied undetected `SCL` cloud fringes and seasonal crop changes.
+   - `V4` (`959,358` params at `width=48`, `1.306 GB` VRAM) **removed `ctx_prior`**, added **target-conditioned Q–K temporal attention** (`(q_proj * k_proj).sum * w^-0.5 - 2*|delta|` + masked softmax), eroded context masks (`--context-erode 2`), added `0.2 * skip_res(x)` for `10 m` edge sharpness, and applied multiscale interior edge loss (`--edge-weight 0.2`).
+2. **Why `--context-dropout 0.5` + Monsoon Scaling (`v4_w48_expanded_v3`):**
+   - Standard test patches had `99.86%` clear context coverage (`ctx_coverage = 0.9986`), so `v4_w48` collapsed to `24.28 dB` when both contexts were clouded (`both_hidden` monsoon test).
+   - Enabling `apply_context_cloud_dropout` (`p=0.5`, `45–95%` random cloud blobs or `15%` full context drop) forced `SAR` + spatial fallback (`+0.28 dB` matched at `340` patches). Scaling to **`1,027` patches across `14` contributing Indian AOIs (`50` epochs)** raised standard test `cloud_PSNR` to **`29.32 dB`** (`5.52°` SAM, `0.8678` interior SSIM) and persistent `both_hidden` (`n=109`) to **`26.57 dB`** (**`+2.29 dB`** over `v4_w48`, **`+1.87 dB`** over single-date `v4_no_temporal`). See [architecture.md#9-track-2-multi-temporal-architecture-temporalcloudnetv4-final-v4_w48_expanded_v3](architecture.md#9-track-2-multi-temporal-architecture-temporalcloudnetv4-final-v4_w48_expanded_v3).

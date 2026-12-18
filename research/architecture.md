@@ -1,10 +1,9 @@
-# Architecture & Data Flow (`V2` → `V4` → `V5`)
+# Architecture & Data Flow (`CloudGatedV5` & `TemporalCloudNetV4`)
 
-## Multi-temporal reconstruction
+## Overview (Two Final Model Tracks)
 
-The pilot uses 12 Sentinel-2 L2A bands, target-date Sentinel-1 VV/VH, and two neighboring optical dates with cloud masks and signed date gaps. A shared optical encoder and **per-pixel scalar temporal weighting** (`Conv2d(width, 1, 1) - 2*|delta|` + masked `softmax`) select usable observations. The decoder combines those features with radar and copies trusted target-date clear pixels into the output. Training uses cloudy-region reflectance, spectral, NDVI, and interior edge losses. The predictor writes a georeferenced 12-band reflectance GeoTIFF. See the [temporal implementation and usage](../p5000_benchmark/temporal/README.md).
-
-This document describes the exact neural architectures, tensor shapes, loss functions, and inference outputs implemented in [p5000_benchmark/models.py](../p5000_benchmark/models.py), [p5000_benchmark/dataset.py](../p5000_benchmark/dataset.py), [p5000_benchmark/run_benchmark.py](../p5000_benchmark/run_benchmark.py), and [p5000_benchmark/live_satellite_inference.py](../p5000_benchmark/live_satellite_inference.py).
+1. **Track 1 — Single-Date Submission (`CloudGatedV5`, `13`-band `SEN12MS-CR`):** Implemented in [p5000_benchmark/models.py](../p5000_benchmark/models.py), [p5000_benchmark/dataset.py](../p5000_benchmark/dataset.py), [p5000_benchmark/run_benchmark.py](../p5000_benchmark/run_benchmark.py), and [p5000_benchmark/live_satellite_inference.py](../p5000_benchmark/live_satellite_inference.py) (Sections 1–8).
+2. **Track 2 — Multi-Temporal Research (`TemporalCloudNetV4`, `12`-band Sentinel-2 L2A + `2`-band SAR):** Implemented in [p5000_benchmark/temporal/train.py](../p5000_benchmark/temporal/train.py), [p5000_benchmark/temporal/eval_persistent.py](../p5000_benchmark/temporal/eval_persistent.py), and [p5000_benchmark/temporal/predict.py](../p5000_benchmark/temporal/predict.py) (Section 9). Uses target-conditioned Q-K temporal attention (`(q * k).sum * scale - 2*|delta|`), `--context-dropout 0.5`, and an SE-attended multi-scale U-Net with `skip_res`, writing georeferenced 12-band `float32` GeoTIFFs (`predict.py`). See [../p5000_benchmark/temporal/README.md](../p5000_benchmark/temporal/README.md).
 
 ---
 
@@ -187,3 +186,61 @@ $$\mathcal{L} = \mathcal{L}_{\text{Charb}} + 2.0\,\mathcal{L}_{\text{cos}} + w_{
 | **Engineering Contribution (Verified)** | Scene-level non-leaking split + `_balanced_subset` round-robin sampling + `split_manifest.json` guardrail + Hann-blended STAC inference outputting `uint16` 13-band GeoTIFFs. |
 | **Research Hypothesis (Verified)** | On the exact same balanced 41-scene `split_manifest.json` (`20` ep, `--augment`, `--edge-weight 0.15`), **`CloudGatedV4`** improves over `ProposedSwinCGANV2` (`28.18` vs `27.33 dB`, **`+0.85 dB`** from `detail_gate` + `change_logits`), and **`CloudGatedV5`** improves over `CloudGatedV4` (`28.95` vs `28.18 dB`, **`+0.77 dB`** from `2×2` pooled bottleneck attention) — winning **5/5 aggregate metrics** (`0.868` SSIM, `8.132°` SAM, `0.0285` MAE, `0.1201` NDVI Err). |
 | **Research Hypothesis (Unverified)** | Whether `head_unc` provides calibrated error bounds and whether `NDVI Error < 0.05` is achievable without hurting PSNR/SAM. |
+
+---
+
+## 9. Track 2: Multi-Temporal Architecture (`TemporalCloudNetV4`, Final `v4_w48_expanded_v3`)
+
+Implemented in [p5000_benchmark/temporal/train.py](../p5000_benchmark/temporal/train.py) (`959,358` parameters at `width = 48`, `dropout = 0.05`, `1.306 GB` peak training VRAM at `batch_size = 2`, `18.7 ms` per `256×256` patch).
+
+### 9.1 `TemporalCloudNetV4` Data Flow
+
+```mermaid
+flowchart TB
+    OBS["observed*(1-cloud), 1-cloud, sar -> (B, 15, H, W)"]
+    CTX["context*valid, valid, sar, delta -> (B*T, 16, H, W)"]
+
+    QE["q_enc (15 -> w) -> q_feat (B, w, H, W)"]
+    KE["k_enc (16 -> w) -> k_feat (B, T, w, H, W)"]
+    QK["q_proj(q_feat) * k_proj(k_feat) * w^-0.5 - 2*|delta| -> masked softmax -> weights"]
+    CF["ctx_feat = sum_t(k_feat * weights) (B, w, H, W)"]
+
+    FUSE["fuse([q_feat, ctx_feat, sar, available]) (2w+3 -> w) -> x (B, w, H, W)"]
+    DN["avg_pool2d(2) -> down (w -> 2w) -> avg_pool2d(2) -> bottleneck (2w -> 3w, Dropout2d)"]
+    UP["up1(+y, SEBlock) -> up2(+x, SEBlock) -> x2 (B, w, H, W)"]
+    OUT["sigmoid(head(x2 + 0.2*skip_res(x))) -> pred; blend observed*(1-cloud) + pred*cloud"]
+
+    OBS --> QE --> QK
+    CTX --> KE --> QK --> CF
+    QE --> FUSE
+    CF --> FUSE --> DN --> UP --> OUT
+    FUSE --> OUT
+```
+
+### 9.2 Stage-by-Stage Tensor Shapes (`width = 48`, `T = 2`, `256×256`)
+
+| Stage | Exact Operation (`TemporalCloudNetV4`) | Output Shape | Notes |
+|---|---|---|---|
+| **Target Query (`q_enc`)** | `block(15, w)` on `cat([observed*(1-cloud), 1-cloud, sar])` | `(B, 48, 256, 256)` | `observed` is zeroed under `cloud` so cloud glare cannot leak |
+| **Context Keys (`k_enc`)** | `block(16, w)` on `cat([context*valid, valid, sar, delta])` | `(B, 2, 48, 256, 256)` | Shared encoder across `T=2` dates; `delta` normalized by `/45.0` |
+| **Q–K Temporal Attention** | `(q_proj(q_feat) * k_proj(k_feat)).sum(2) * w^-0.5 - 2*|delta|` | `(B, 2, 1, 256, 256)` | Masked `softmax` sets invalid (`valid==0`) context weights to `0` |
+| **Context Aggregation** | `ctx_feat = (k_feat * weights).sum(1)`, `available = valid.amax(1)` | `(B, 48, 256, 256)` | Binary `available` flags whether *any* optical context saw the pixel |
+| **Fusion & U-Net** | `fuse(99→48)` → `down(48→96)` at `128²` → `bottleneck(96→144, Dropout2d)` at `64²` | `(B, 144, 64, 64)` | `avg_pool2d(2)` downsampling prevents checkerboard aliasing |
+| **SE Decoder & `skip_res`** | `up1(240→96)+SE` at `128²` → `up2(144→48)+SE` at `256²` → `x2 + 0.2*skip_res(x)` | `(B, 48, 256, 256)` | `skip_res` (`3×3 Conv + SiLU`) preserves crisp `10 m` unpooled edges |
+| **Reflectance & Blend** | `pred = sigmoid(head(x2 + 0.2*skip_res(x)))`; `observed*(1-cloud) + pred*cloud` | `(B, 12, 256, 256)` | Guarantees `clear_valid_MAE = 0.0` outside the cloud mask |
+
+### 9.3 How & Why `TemporalCloudNetV4` Improved (`V1` → `V2` → `V4` → `expanded_v3`)
+
+| Iteration | What Changed | Why It Was Needed (Evidence) |
+|---|---|---|
+| **`V1` → `V2`** | Added U-Net + `ctx_prior` raw optical skip + `SEBlock`. | `V1` lacked multi-scale spatial context (`25.60 dB` pilot). `V2` hit `29.85 dB` Val **but** dropped to `25.91 dB` Test because copying raw `ctx_prior` pasted undetected `SCL` cloud fringes and seasonal crop shifts. |
+| **`V2` → `V4`** | Removed raw `ctx_prior` shortcut; replaced scalar context weights with **target-conditioned Q–K attention**; added `0.2 * skip_res(x)` + `Dropout2d` + **`--context-erode 2`**. | Let the network fuse learned features instead of raw pixels, while `skip_res` kept `10 m` edges sharp (`28.29 dB` at 20 ep, beating `uncrtaints_lite` `28.18 dB` and `glf_cr_lite` `27.26 dB`). |
+| **Multiscale Edge Loss (`--edge-weight 0.2`)** | Added `0.5 * 2×`-pooled interior edge loss alongside full-res `10 m` interior edge gradients (`edge_w > 0.1`). | Removing edge loss (`v4_w48_no_edge`) dropped Test PSNR by `-0.37 dB` (`28.29 → 27.92 dB`) and degraded `cloud_SAM` (`6.65° → 7.02°`). |
+| **`--context-dropout 0.5`** | `apply_context_cloud_dropout` masks `45–95%` of each context with smooth blobs (`p=0.5`), or zeroes both contexts (`p=0.15`). | Standard test had `99.86%` clear context coverage, so `V4` collapsed to `24.28 dB` when both contexts were clouded (`both_hidden`). Dropout forces `SAR` + spatial fallback (`+0.28 dB` matched). |
+| **Monsoon Scaling (`v4_w48_expanded_v3`)** | Scaled training from `340` (`9` AOIs, `20` ep) → `1,027` patches (`14` contributing Indian AOIs, `50` ep) with `--context-dropout 0.5`. | Raised standard `cloud_PSNR` to **`29.32 dB`** (`5.52°` SAM, `0.8678` intSSIM) and persistent `both_hidden` (`n=109`) to **`26.57 dB`** (**`+2.29 dB`** over `v4_w48`, **`+1.87 dB`** over `v4_no_temporal`). |
+
+### 9.4 Track 2 Loss Function (`loss_fn` in `train.py`, FP32, Cloud-Masked)
+
+$$\mathcal{L}_{\text{temporal}} = \mathcal{L}_{\text{Charb}}(\text{cloud}) + 0.2\,\mathcal{L}_{\text{cos}}(\text{cloud}) + 0.1\,\mathcal{L}_{\text{NDVI}}(\text{cloud}) + w_{\text{edge}}\,\mathcal{L}_{\text{edge}}^{\text{interior}}$$
+
+where $\mathcal{L}_{\text{edge}}^{\text{interior}}$ evaluates horizontal/vertical gradient differences strictly on adjacent pixel pairs inside `eval_mask` (`10 m` full resolution, plus `0.5 ×` `2×2`-pooled `20 m` interior pairs when `edge_w > 0.1`, i.e., `edge_w = 0.2` in all `v4_w48*` runs).
